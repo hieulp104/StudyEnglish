@@ -3,39 +3,70 @@
 Ứng dụng học và ôn từ vựng tiếng Anh bằng **lặp lại ngắt quãng** (spaced repetition),
 dành cho người Việt trình độ sơ – trung cấp. Giao diện tiếng Anh.
 
-Không cần server, không cần database. Dữ liệu nằm trong `localStorage` của trình duyệt.
+Chạy bằng Docker với PostgreSQL, hoặc mở thẳng một file HTML khi không muốn bật Docker.
+
+## Yêu cầu
+
+Chỉ cần **Docker Desktop**. Không cần cài Node — container tự build giao diện.
 
 ## Chạy
 
-Có **hai cách chạy**, dùng chung một mã nguồn. App tự nhận biết mình đang ở đâu
-và chọn nơi lưu tương ứng — không có nút gạt nào để bấm nhầm.
-
-### Cách 1 — Docker + Postgres (khuyên dùng)
-
 ```bash
-npm run build          # gộp src/ thành file HTML
-docker compose up -d   # bật Postgres + server
+git clone <url-repo>
+cd HocTiengAnh
+docker compose up -d
 ```
 
-Mở **http://localhost:3100**. Góc dưới thanh bên hiện `Postgres` màu xanh.
+Mở **http://localhost:3100**. Lần đầu mất khoảng một phút để tải image Postgres.
 
-Dữ liệu nằm trong Postgres, ngoài trình duyệt — đổi Chrome sang Opera vẫn thấy,
-xoá cache không mất, và quản lý được bằng SQL.
+Kho từ khởi động sẵn 133 từ chủ đề Technology cho IELTS Speaking, rải 9 từ mỗi
+ngày trong 15 ngày. Muốn nạp lại bất cứ lúc nào: **Backup → Load the Technology deck**.
 
-### Cách 2 — không cần Docker
+Hướng dẫn sử dụng đầy đủ: **http://localhost:3100/huong-dan**
+
+| Lệnh | Việc |
+|---|---|
+| `docker compose up -d` | Bật |
+| `docker compose down` | Tắt, giữ nguyên dữ liệu |
+| `docker compose logs -f app` | Xem log |
+| `docker compose down -v` | Tắt và **xoá sạch dữ liệu** |
+
+> Cổng lệch mặc định để không đụng dự án khác: **Postgres 5434**, **app 3100**.
+> Đổi trong `docker-compose.yml` nếu máy bạn đã dùng cổng đó.
+
+## Sửa code
+
+Container chạy `build.mjs` mỗi lần khởi động, nên sửa xong chỉ cần:
+
+```bash
+docker compose restart app
+```
+
+Nếu máy bạn có **Node 18+** thì nhanh hơn — build ngay tại chỗ rồi F5, không
+cần khởi động lại container:
 
 ```bash
 npm run build
 ```
 
-Mở **`recall-vault-local.html`** bằng double-click. Badge hiện `Browser` màu vàng:
-dữ liệu nằm trong `localStorage` của đúng trình duyệt đó.
+Dù cách nào cũng nhớ: trình duyệt đọc file HTML đã gộp, **không đọc `src/`**.
 
-> Hai cách dùng **hai kho tách biệt**. Chuyển qua lại bằng Backup → Copy JSON.
+## Chạy không cần Docker
 
-Sửa bất cứ file nào trong `src/` thì phải build lại — trình duyệt đọc file đã gộp,
-không đọc `src/`. Không phải dựng lại image: thư mục dự án được gắn vào container
-ở chế độ chỉ đọc, `npm run build` xong tải lại trang là thấy.
+Có Node thì `npm run build` rồi mở thẳng `recall-vault-local.html` bằng
+double-click. App tự nhận ra không có server và chuyển sang lưu trong
+`localStorage` của trình duyệt.
+
+> Hai cách dùng **hai kho dữ liệu tách biệt**. Chuyển qua lại bằng
+> Backup → Copy JSON.
+
+## File sinh ra, không nằm trong Git
+
+`recall-vault.html` · `recall-vault-local.html` · `docs/huong-dan-su-dung.html`
+· `technology-vocab.json`
+
+Chúng được sinh từ `src/`, `docs/guide.src.html` và `scripts/`. Commit vào chỉ
+tổ làm mỗi lần build thành một diff 160KB.
 
 ## Làm việc với cơ sở dữ liệu
 
@@ -57,29 +88,12 @@ curl -X PUT http://localhost:3100/api/state \
 
 | Endpoint | Việc |
 |---|---|
-| `GET /api/health` | Kiểm tra server và DC còn sống |
+| `GET /api/health` | Kiểm tra server và database còn sống |
 | `GET /api/state` | Lấy toàn bộ kho từ + lịch sử học |
 | `PUT /api/state` | Ghi đè toàn bộ, trong một giao dịch |
 | `GET /api/words` | Danh sách từ, sắp theo bảng chữ cái |
 | `POST /api/words` | Thêm hoặc sửa một từ (hoặc một mảng từ) |
 | `GET`/`DELETE /api/words/:id` | Xem hoặc xoá một từ |
-
-Cổng lệch mặc định để không đụng dự án khác trên máy: **Postgres 5434**
-(5432 là `aichatbot_postgres`, 5433 là `tamnest-postgres`), **app 3100**.
-
-Lệnh khác: `docker compose logs -f app` · `docker compose down` ·
-`docker compose down -v` (xoá luôn dữ liệu, dùng khi cần đổi lược đồ trong
-`db/init.sql` — file đó chỉ chạy một lần lúc volume còn trống).
-
-## Hai file sinh ra
-
-| File | Dùng để |
-|---|---|
-| `recall-vault-local.html` | Mở trên máy. Có `<!doctype>`, `<meta charset>`, viewport đầy đủ. |
-| `recall-vault.html` | Nguồn để publish lên Artifact. Không có khung tài liệu vì server tự chèn. |
-
-> ⚠️ Đừng mở `recall-vault.html` bằng double-click — thiếu `<meta charset>` nên
-> tiếng Việt và ký hiệu IPA sẽ vỡ thành ký tự rác.
 
 ## Cấu trúc
 
@@ -147,5 +161,15 @@ Qua hộp 5 thì khoảng cách tự nhân với ease factor.
 
 ## Sao lưu
 
-Dữ liệu chỉ nằm trong một trình duyệt trên một máy, không tự đồng bộ đi đâu.
-Vào **Backup → Copy JSON** để lấy bản sao lưu mang đi được.
+Chạy bằng Docker thì dữ liệu nằm trong volume `recall-db-data` của Postgres,
+sống qua mọi lần `docker compose down`. Chỉ mất khi chạy `down -v`.
+
+Chạy bằng file thì dữ liệu nằm trong `localStorage` của đúng một trình duyệt
+trên đúng một máy.
+
+Cách nào cũng nên thỉnh thoảng vào **Backup → Copy JSON** cất một bản — đó là
+thứ duy nhất mang đi được giữa hai chế độ và giữa các máy.
+
+## Giấy phép
+
+[MIT](LICENSE) — dùng, sửa, chia sẻ thoải mái.

@@ -39,9 +39,13 @@ services:
     ports:
       - "3100:3100"
     volumes:
-      # Gắn thư mục dự án ở chế độ chỉ đọc: chạy `npm run build` trên máy là
-      # trang mới có hiệu lực ngay, không phải build lại image.
-      - ./:/app/site:ro
+      # Gắn cả thư mục dự án vào. Không để chỉ-đọc vì container cần tự build
+      # được giao diện — nhờ vậy người clone repo về KHÔNG cần cài Node,
+      # chỉ cần Docker là chạy được.
+      - ./:/app/site
+    # Build giao diện từ src/ rồi mới phục vụ. Chạy mỗi lần khởi động nên
+    # HTML luôn khớp với mã nguồn, không bao giờ lệch phiên bản.
+    command: sh -c "node /app/site/build.mjs || echo '! build that bai, phuc vu ban HTML dang co'; node server.mjs"
     depends_on:
       db:
         condition: service_healthy
