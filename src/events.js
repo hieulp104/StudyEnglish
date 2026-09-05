@@ -80,6 +80,7 @@
   });
 
   // Today shortcuts
+  $("#resume-session").addEventListener("click", resumeSession);
   $("#start-flash").addEventListener("click", function () { quickStart("flash"); });
   $("#start-quiz").addEventListener("click", function () { quickStart("quiz"); });
   $("#start-listen").addEventListener("click", function () { quickStart("listen"); });

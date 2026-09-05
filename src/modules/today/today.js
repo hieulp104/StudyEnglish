@@ -10,10 +10,16 @@
       ? "Nothing is due. Your intervals are doing the work — come back tomorrow, or add something new."
       : (due.length === 1 ? "word is due for review today." : "words are due for review today.");
 
-    var fresh = due.filter(function (w) { return w.reps === 0; }).length;
+    // Con số lớn gộp ba thứ rất khác nhau. Tách ra thì mới thấy vì sao nó
+    // không về 0: từ mới mỗi ngày một đợt, từ quay lại đúng lịch, và từ đang
+    // phải học lại vì bấm Again.
+    var fresh   = due.filter(function (w) { return w.reps === 0; }).length;
+    var relearn = due.filter(function (w) { return w.reps > 0 && w.level === 1; }).length;
+    var back    = due.length - fresh - relearn;
     var meta = [];
-    if (fresh) meta.push('<span class="pill pill-new">' + fresh + " never reviewed</span>");
-    if (due.length - fresh > 0) meta.push('<span class="pill pill-due">' + (due.length - fresh) + " coming back</span>");
+    if (fresh)   meta.push('<span class="pill pill-new">' + fresh + " new today</span>");
+    if (back)    meta.push('<span class="pill pill-due">' + back + " coming back</span>");
+    if (relearn) meta.push('<span class="pill pill-relearn">' + relearn + " relearning</span>");
     if (!due.length) {
       var next = state.words.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
       if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " + dueLabel(next) + "</span>");
@@ -21,6 +27,12 @@
     var hard = state.words.filter(function (w) { return w.hard; }).length;
     if (hard) meta.push('<span class="pill pill-rest">' + hard + " marked hard</span>");
     $("#due-meta").innerHTML = meta.join("");
+
+    // Phiên còn dang dở thì mời tiếp tục thay vì bắt bắt đầu lại từ đầu
+    var pend = readSessionState();
+    $("#resume-session").hidden = !pend;
+    if (pend) $("#resume-session").textContent =
+      "Continue where you left off — " + (pend.queue.length - pend.pos) + " left";
 
     $("#start-flash").disabled = !state.words.length;
     $("#start-quiz").disabled = state.words.length < 2;

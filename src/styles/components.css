@@ -360,3 +360,4 @@ body.in-session .main{max-width:100%;padding-top:24px}
   margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);
 }
 .verdict .ex-vi{margin-top:5px;padding-top:5px;font-size:13px}
+.pill-relearn{background:var(--bad-soft);color:var(--bad)}

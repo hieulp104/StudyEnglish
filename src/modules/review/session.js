@@ -49,6 +49,8 @@
     session.mode = mode;
     session.dir = opts.dir || $("#dir-pick").value || "en-vi";
     session.requeued = {};
+    session.settledIds = {};
+    session.settled = 0;
     session.stats = { n: 0, ok: 0, up: 0, down: 0 };
 
     document.body.classList.add("in-session");
@@ -60,6 +62,7 @@
   }
 
   function endSession(silent) {
+    clearSessionState();
     session.active = false;
     document.body.classList.remove("in-session");
     $("#review-setup").hidden = false;
@@ -96,11 +99,71 @@
     });
   }
 
+  /*
+   * Mẫu số là số từ trong phiên, CỐ ĐỊNH từ đầu đến cuối.
+   * Trước đây nó là max(queue.length, total), mà queue dài thêm mỗi lần bạn
+   * bấm Again — nên trả lời xong tổng lại tăng lên, tạo đúng cảm giác "làm
+   * mãi không hết". Tử số đếm số từ đã YÊN VỊ (chấm khác Again), còn những
+   * từ đang chờ học lại thì hiện riêng ra bên cạnh.
+   */
   function updateProgress() {
-    var done = session.stats.n;
-    var total = Math.max(session.queue.length, session.total);
-    $("#prog-bar").style.width = (total ? Math.min(100, done / total * 100) : 0) + "%";
-    $("#prog-text").textContent = Math.min(done + 1, total) + " / " + total;
+    var total = session.total || 1;
+    var done = session.settled;
+    var pending = 0;
+    for (var id in session.requeued) if (!session.settledIds[id]) pending++;
+
+    $("#prog-bar").style.width = Math.min(100, done / total * 100) + "%";
+    $("#prog-text").textContent = done + " / " + total + (pending ? "  ·  " + pending + " học lại" : "");
+  }
+
+  /* --- Giữ phiên ôn qua F5 ------------------------------------------------
+   * Điểm chấm của từng thẻ được ghi xuống Postgres ngay lập tức, nhưng vị trí
+   * trong phiên thì chỉ nằm trong bộ nhớ — F5 là mất, và bạn phải bắt đầu lại
+   * từ đầu. Cất nó vào localStorage: đây là trạng thái của MÁY này, không phải
+   * dữ liệu học, nên không đưa lên server.
+   */
+  var SESSION_KEY = "recall-vault-session";
+
+  function saveSessionState() {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        day: todayKey(), queue: session.queue, pos: session.pos, total: session.total,
+        mode: session.mode, dir: session.dir, requeued: session.requeued,
+        settledIds: session.settledIds, settled: session.settled, stats: session.stats
+      }));
+    } catch (e) { /* hết chỗ thì thôi, không đáng làm hỏng buổi học */ }
+  }
+  function clearSessionState() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* bỏ qua */ }
+  }
+  /** Trả về phiên còn dở của HÔM NAY, hoặc null. Phiên hôm qua thì bỏ. */
+  function readSessionState() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if (!s || s.day !== todayKey()) return null;
+      if (!Array.isArray(s.queue) || s.pos >= s.queue.length) return null;
+      // Từ có thể đã bị xoá kể từ lúc đó
+      s.queue = s.queue.filter(function (id) { return !!wordById(id); });
+      if (s.pos >= s.queue.length) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function resumeSession() {
+    var s = readSessionState();
+    if (!s) { toast("Không còn phiên nào dang dở"); renderToday(); return; }
+    session.active = true;
+    session.queue = s.queue; session.pos = s.pos; session.total = s.total;
+    session.mode = s.mode; session.dir = s.dir;
+    session.requeued = s.requeued || {};
+    session.settledIds = s.settledIds || {};
+    session.settled = s.settled || 0;
+    session.stats = s.stats || { n: 0, ok: 0, up: 0, down: 0 };
+    document.body.classList.add("in-session");
+    go("review");
+    $("#review-setup").hidden = true;
+    $("#review-session").hidden = false;
+    $("#stage-done").hidden = true;
+    nextItem();
   }
 
   /* ---------- flashcards ---------- */
@@ -183,8 +246,11 @@
     if (res.down) {
       session.stats.down++;
       if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
+    } else if (!session.settledIds[w.id]) {
+      session.settledIds[w.id] = true; session.settled++;
     }
     session.pos++;
+    saveSessionState();
     renderChrome();
     setTimeout(nextItem, 130);
   }
@@ -298,6 +364,8 @@
     if (res.down) {
       session.stats.down++;
       if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
+    } else if (!session.settledIds[w.id]) {
+      session.settledIds[w.id] = true; session.settled++;
     }
     session.pos++;
 
@@ -315,12 +383,14 @@
         (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
       "</div>";
 
+    saveSessionState();
     $("#q-next-wrap").hidden = false;
     $("#q-next").focus();
     renderChrome();
   }
 
   function finishSession() {
+    clearSessionState();
     var s = session.stats;
     var acc = s.n ? Math.round(s.ok / s.n * 100) : 0;
     $("#stage-flash").hidden = true;
