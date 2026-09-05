@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f7f2" />
+  <title>Lumen Vocabulary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard" data-route="dashboard"><span class="brand-mark">L</span><span>Lumen<span class="brand-dot">.</span></span></a>
+      <div class="sidebar-label">Your learning space</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-route="dashboard"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-item" data-route="vault"><span class="nav-icon">▣</span>Vocabulary Vault</button>
+        <button class="nav-item" data-route="review"><span class="nav-icon">↻</span>Review session <span class="nav-count" id="navDueCount">0</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="mini-progress"><div class="mini-progress-top"><span>Weekly goal</span><strong id="weeklyGoalText">0 / 20</strong></div><div class="progress-track"><span id="weeklyProgress"></span></div><small>Keep your streak alive</small></div>
+        <button class="nav-item" data-route="settings"><span class="nav-icon">⚙</span>Settings</button>
+        <button class="user-chip" id="profileButton"><span class="avatar">AN</span><span><strong>Alex Nguyen</strong><small>Vocabulary learner</small></span><span class="more">···</span></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><button class="mobile-menu" id="mobileMenu">☰</button><div class="breadcrumb" id="breadcrumb">Good morning, Alex <span>•</span> Tuesday, September 4</div><div class="top-actions"><button class="icon-button" id="themeToggle" title="Toggle dark mode">☼</button><button class="icon-button" id="exportButton" title="Export vocabulary">⇩</button><button class="primary-button compact" data-action="add"><span>＋</span> Add word</button></div></header>
+
+      <section class="view active" id="dashboardView">
+        <div class="welcome-row"><div><p class="eyebrow">TUESDAY FOCUS</p><h1>Make a little room<br><em>for a new word.</em></h1><p class="subhead">Small, consistent sessions turn unfamiliar words into<br class="desktop-only"> words you can reach for.</p></div><div class="focus-illustration"><div class="sun-disc"></div><div class="book-shape"><span>vocabulary</span></div><span class="spark spark-one">✦</span><span class="spark spark-two">✦</span></div></div>
+        <div class="stat-grid"><article class="stat-card due-card"><div class="stat-icon">↻</div><div><span class="stat-label">Words due today</span><strong id="dueStat">0</strong><small>Ready when you are</small></div><button class="text-button" data-route="review">Start review →</button></article><article class="stat-card"><div class="stat-icon green">✓</div><div><span class="stat-label">Words learned</span><strong id="learnedStat">0</strong><small id="masteryText">Across your library</small></div></article><article class="stat-card"><div class="stat-icon coral">♨</div><div><span class="stat-label">Current streak</span><strong id="streakStat">0 <small>days</small></strong><small>Consistency compounds</small></div></article></div>
+        <div class="dashboard-grid"><section class="panel focus-panel"><div class="panel-heading"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Daily review</h2></div><span class="session-pill" id="sessionPill">0 cards</span></div><div class="focus-card"><div class="focus-card-copy"><span class="focus-tag">SPACED REPETITION</span><h3>Remember more,<br>with less effort.</h3><p>Reviewing at the right moment strengthens your memory. Your next session is waiting.</p><button class="primary-button" data-route="review">Begin session <span>→</span></button></div><div class="orbit-art"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit-center">↻</div><span class="orbit-word one">recall</span><span class="orbit-word two">repeat</span><span class="orbit-word three">retain</span></div></div></section><section class="panel activity-panel"><div class="panel-heading"><div><p class="eyebrow">YOUR MOMENTUM</p><h2>Activity</h2></div><button class="ghost-button" data-route="vault">View vault</button></div><div class="activity-chart" id="activityChart"></div><div class="chart-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="activity-foot"><span><i class="legend-dot"></i> Words reviewed</span><strong id="weekTotal">0 this week</strong></div></section></div>
+        <section class="panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">KEEP EXPLORING</p><h2>Recently added</h2></div><button class="ghost-button" data-route="vault">See all words →</button></div><div class="word-row" id="recentWords"></div></section>
+      </section>
+
+      <section class="view" id="vaultView"><div class="page-heading"><div><p class="eyebrow">YOUR PERSONAL LIBRARY</p><h1>Vocabulary Vault</h1><p class="subhead">A calm place for every word worth keeping.</p></div><button class="primary-button" data-action="add">＋ Add new word</button></div><div class="vault-toolbar"><label class="search-box"><span>⌕</span><input id="searchInput" placeholder="Search words, meanings, tags..." /></label><select id="tagFilter"><option value="all">All topics</option></select><select id="typeFilter"><option value="all">All word types</option><option>noun</option><option>verb</option><option>adjective</option><option>phrase</option><option>adverb</option></select><select id="sortSelect"><option value="recent">Recently added</option><option value="alpha">A — Z</option><option value="mastery">Mastery level</option></select></div><div class="vault-list" id="vaultList"></div></section>
+
+      <section class="view review-view" id="reviewView"><div class="review-header"><button class="back-button" data-route="dashboard">← Back to overview</button><div class="review-progress-label"><span id="reviewCurrent">1</span> / <span id="reviewTotal">0</span></div><button class="icon-button" id="reviewSound" title="Pronunciation settings">♫</button></div><div class="review-stage" id="reviewStage"></div></section>
+
+      <section class="view" id="settingsView"><div class="page-heading"><div><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p class="subhead">Shape your quiet study space.</p></div></div><div class="settings-grid"><div class="panel settings-panel"><h2>Pronunciation</h2><p>Choose the voice used when you listen to words and examples.</p><div class="voice-options"><label><input type="radio" name="voice" value="en-US" checked><span><strong>English (US)</strong><small>Clear, neutral pronunciation</small></span></label><label><input type="radio" name="voice" value="en-GB"><span><strong>English (UK)</strong><small>Classic British pronunciation</small></span></label></div></div><div class="panel settings-panel"><h2>Backup your library</h2><p>Your words stay on this device. Export a JSON copy for safekeeping.</p><div class="setting-actions"><button class="secondary-button" id="settingsExport">⇩ Export JSON</button><label class="secondary-button file-label">⇧ Import JSON<input type="file" id="importInput" accept="application/json"></label></div></div><div class="panel settings-panel danger-panel"><h2>Fresh start</h2><p>Remove all saved words and return to the sample library.</p><button class="ghost-button danger" id="resetButton">Reset sample library</button></div></div></section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog"><button class="modal-close" id="modalClose">×</button><p class="eyebrow">BUILD YOUR LIBRARY</p><h2>Add a new word</h2><p class="modal-intro">Capture the context now, so future-you can recall it faster.</p><form id="wordForm"><div class="form-grid"><label>Word *<input name="word" required placeholder="e.g. serendipity"></label><label>IPA pronunciation<input name="ipa" placeholder="/ˌserənˈdipitē/"></label><label>Part of speech<select name="type"><option>noun</option><option>verb</option><option>adjective</option><option>phrase</option><option>adverb</option></select></label><label>Topic / tag<input name="tag" placeholder="Daily, IELTS..."></label><label class="wide">English meaning *<input name="meaning" required placeholder="The meaning in simple English"></label><label class="wide">Vietnamese meaning *<input name="translation" required placeholder="Nghĩa tiếng Việt"></label><label class="wide">Example sentence *<textarea name="example" required placeholder="Write a sentence that makes the word memorable."></textarea></label><label class="wide">Personal note<input name="note" placeholder="A useful connection or reminder"></label></div><div class="form-footer"><span>* Required fields</span><button class="primary-button" type="submit">Save word <span>→</span></button></div></form></div></div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

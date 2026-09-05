@@ -1,0 +1,62 @@
+    <!-- ==================== TODAY ==================== -->
+    <section class="view active" id="view-today">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow" id="today-date">Today</div>
+          <h1 id="greeting">Ready when you are</h1>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-primary" id="add-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add word
+          </button>
+        </div>
+      </div>
+
+      <div class="focus">
+        <div>
+          <div class="focus-due">
+            <div class="focus-num" id="due-num">0</div>
+            <div class="focus-cap" id="due-cap">words are due for review today.</div>
+          </div>
+          <div class="focus-meta" id="due-meta"></div>
+        </div>
+        <div class="focus-actions">
+          <button class="btn btn-primary btn-lg" id="start-flash">Start flashcards</button>
+          <button class="btn" id="start-quiz">Quiz me instead</button>
+          <button class="btn" id="start-listen">Listening drill</button>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat is-streak">
+          <div class="stat-k">Streak</div>
+          <div class="stat-v" id="s-streak">0 <small>days</small></div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Words learned</div>
+          <div class="stat-v" id="s-learned">0</div>
+        </div>
+        <button class="stat is-link" id="stat-vault">
+          <div class="stat-k">In the vault <span class="go-hint">open →</span></div>
+          <div class="stat-v" id="s-total">0</div>
+        </button>
+        <div class="stat">
+          <div class="stat-k">Reviewed today</div>
+          <div class="stat-v" id="s-today">0</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="section-title">Topics</div>
+          <div class="chips" id="topic-chips"></div>
+        </div>
+        <div class="panel">
+          <div class="section-title">Last 14 days</div>
+          <div class="streak-row" id="streak-strip"></div>
+          <p style="font-size:12px;color:var(--ink-3);margin-top:12px" id="streak-note"></p>
+        </div>
+      </div>
+    </section>
+

@@ -1,0 +1,63 @@
+-- Recall Vault — lược đồ cơ sở dữ liệu
+-- Chạy tự động lần đầu tiên container postgres khởi tạo volume trống.
+
+-- Ngày tháng để kiểu TEXT chứ không phải DATE là CỐ Ý.
+-- Ứng dụng làm việc với chuỗi 'YYYY-MM-DD' theo giờ địa phương của người học.
+-- Nếu để DATE, driver sẽ đổi qua lại kiểu Date của JavaScript và múi giờ +07
+-- sẽ đẩy hạn ôn lệch một ngày — lỗi âm thầm, rất khó truy. Chuỗi ISO vẫn so
+-- sánh và sắp xếp đúng thứ tự nên không mất gì.
+
+CREATE TABLE IF NOT EXISTS words (
+  id            TEXT PRIMARY KEY,
+  word          TEXT    NOT NULL,
+  ipa           TEXT    NOT NULL DEFAULT '',
+  pos           TEXT    NOT NULL DEFAULT 'noun',
+  en            TEXT    NOT NULL DEFAULT '',
+  vi            TEXT    NOT NULL DEFAULT '',
+  ex            TEXT    NOT NULL DEFAULT '',
+  ex_vi         TEXT    NOT NULL DEFAULT '',   -- bản dịch câu ví dụ
+  note          TEXT    NOT NULL DEFAULT '',
+  tags          TEXT[]  NOT NULL DEFAULT '{}',
+
+  -- trạng thái lặp ngắt quãng
+  level         INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 5),
+  ease          REAL    NOT NULL DEFAULT 2.5 CHECK (ease BETWEEN 1.3 AND 3.0),
+  interval_days INTEGER NOT NULL DEFAULT 0,
+  due           TEXT    NOT NULL,
+  reps          INTEGER NOT NULL DEFAULT 0,
+  lapses        INTEGER NOT NULL DEFAULT 0,
+
+  fav           BOOLEAN NOT NULL DEFAULT FALSE,
+  hard          BOOLEAN NOT NULL DEFAULT FALSE,
+  added_at      TEXT    NOT NULL,
+  last_review   TEXT,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS words_due_idx  ON words (due);
+CREATE INDEX IF NOT EXISTS words_tags_idx ON words USING GIN (tags);
+
+-- Mỗi ngày học một dòng. Dùng cho streak và biểu đồ số lượt ôn.
+CREATE TABLE IF NOT EXISTS study_log (
+  day     TEXT PRIMARY KEY,
+  reviews INTEGER NOT NULL DEFAULT 0,
+  correct INTEGER NOT NULL DEFAULT 0
+);
+
+-- Vài giá trị lẻ (chuỗi ngày dài nhất...) không đáng dựng bảng riêng.
+CREATE TABLE IF NOT EXISTS meta (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);
+
+-- Xem nhanh tình hình kho từ mà không phải viết lại truy vấn:
+--   docker compose exec db psql -U recall -d recall_vault -c 'SELECT * FROM vault_summary'
+CREATE OR REPLACE VIEW vault_summary AS
+SELECT
+  count(*)                                              AS total,
+  count(*) FILTER (WHERE reps = 0)                      AS never_reviewed,
+  count(*) FILTER (WHERE due <= to_char(now(), 'YYYY-MM-DD')) AS due_today,
+  count(*) FILTER (WHERE level >= 3 AND reps > 0)       AS learned,
+  count(*) FILTER (WHERE level = 5 AND reps > 0)        AS mastered,
+  count(*) FILTER (WHERE hard)                          AS marked_hard
+FROM words;

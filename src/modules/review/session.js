@@ -1,0 +1,349 @@
+  /* =========================================================================
+     8. SESSION ENGINE
+     ========================================================================= */
+  var session = { active: false, queue: [], pos: 0, total: 0, mode: "flash", dir: "en-vi", requeued: {}, stats: { n: 0, ok: 0, up: 0, down: 0 }, flipped: false, answered: false, item: null };
+  var setup = { mode: "flash" };
+
+  function renderSetup() {
+    syncFilters();
+    $("#review-setup").hidden = session.active;
+    $("#review-session").hidden = !session.active;
+    updateScopeNote();
+  }
+  function scopePool() {
+    var scope = $("#scope-pick").value, tag = $("#tag-pick").value;
+    var pool = state.words.filter(function (w) {
+      if (tag && w.tags.indexOf(tag) < 0) return false;
+      if (scope === "due") return isDue(w);
+      if (scope === "new") return w.reps === 0;
+      if (scope === "hard") return w.hard;
+      if (scope === "fav") return w.fav;
+      return true;
+    });
+    return pool;
+  }
+  function updateScopeNote() {
+    var n = scopePool().length;
+    $("#scope-note").textContent = n ? n + (n === 1 ? " word matches." : " words match.") : "No words match — widen the scope.";
+    $("#begin-btn").disabled = !n;
+  }
+
+  function startSession(mode, opts) {
+    opts = opts || {};
+    var pool;
+    if (opts.pool) pool = opts.pool;
+    else pool = scopePool();
+    if (!pool.length) { toast("Nothing to review with those settings"); return; }
+
+    var limit = opts.limit || parseInt($("#len-pick").value, 10) || 20;
+    // Due words first (oldest due date leads), then everything else, then shuffle
+    // inside each group so the order is never the same twice.
+    var due = shuffle(pool.filter(isDue)).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    var rest = shuffle(pool.filter(function (w) { return !isDue(w); }));
+    var ordered = due.concat(rest).slice(0, limit);
+
+    session.active = true;
+    session.queue = ordered.map(function (w) { return w.id; });
+    session.pos = 0;
+    session.total = session.queue.length;
+    session.mode = mode;
+    session.dir = opts.dir || $("#dir-pick").value || "en-vi";
+    session.requeued = {};
+    session.stats = { n: 0, ok: 0, up: 0, down: 0 };
+
+    document.body.classList.add("in-session");
+    go("review");
+    $("#review-setup").hidden = true;
+    $("#review-session").hidden = false;
+    $("#stage-done").hidden = true;
+    nextItem();
+  }
+
+  function endSession(silent) {
+    session.active = false;
+    document.body.classList.remove("in-session");
+    $("#review-setup").hidden = false;
+    $("#review-session").hidden = true;
+    if (!silent) renderSetup();
+  }
+
+  function wordById(id) { return state.words.filter(function (w) { return w.id === id; })[0]; }
+
+  function nextItem() {
+    if (session.pos >= session.queue.length) return finishSession();
+    var w = wordById(session.queue[session.pos]);
+    if (!w) { session.pos++; return nextItem(); }
+
+    var kind = "flash", forced = null;
+    if (session.mode === "quiz") kind = "quiz";
+    else if (session.mode === "listen") { kind = "quiz"; forced = "listen"; }
+    else if (session.mode === "mixed") {
+      // Rotate the shape of the recall so it never becomes a reflex.
+      var cycle = speech.supported ? ["flash", "quiz", "flash", "listen"] : ["flash", "quiz"];
+      var pick = cycle[session.pos % cycle.length];
+      if (pick === "flash") kind = "flash";
+      else { kind = "quiz"; forced = pick === "listen" ? "listen" : null; }
+    }
+    session.item = { word: w, kind: kind };
+    session.answered = false;
+    session.forceKind = forced;
+
+    updateProgress();
+    swapStage(function () {
+      $("#stage-done").hidden = true;
+      if (kind === "flash") { $("#stage-quiz").hidden = true; $("#stage-flash").hidden = false; showFlash(w); }
+      else { $("#stage-flash").hidden = true; $("#stage-quiz").hidden = false; showQuiz(w); }
+    });
+  }
+
+  function updateProgress() {
+    var done = session.stats.n;
+    var total = Math.max(session.queue.length, session.total);
+    $("#prog-bar").style.width = (total ? Math.min(100, done / total * 100) : 0) + "%";
+    $("#prog-text").textContent = Math.min(done + 1, total) + " / " + total;
+  }
+
+  /* ---------- flashcards ---------- */
+  function showFlash(w) {
+    session.flipped = false;
+    $("#flip").classList.remove("flipped");
+    $("#fc-reveal").hidden = false;
+    $("#fc-grades").hidden = true;
+
+    var askVi = session.dir === "vi-en" || (session.dir === "both" && Math.random() < 0.5);
+    session.askVi = askVi;
+
+    if (askVi) {
+      $("#fc-pos").textContent = w.pos;
+      $("#fc-word").textContent = w.vi;
+      $("#fc-word").style.fontSize = "";
+      $("#fc-ipa").textContent = "";
+      $("#fc-speak").hidden = true;
+      $("#fc-vi").textContent = w.word + (w.ipa ? "  " + w.ipa : "");
+      $("#fc-vi").style.fontFamily = "var(--display)";
+      $(".face-back .def-k").textContent = "The word";
+      $("#fc-en").textContent = w.en || w.vi;
+    } else {
+      $("#fc-pos").textContent = w.pos;
+      $("#fc-word").textContent = w.word;
+      $("#fc-ipa").textContent = w.ipa || "";
+      $("#fc-speak").hidden = !speech.supported;
+      $("#fc-vi").textContent = w.vi;
+      $(".face-back .def-k").textContent = "Vietnamese";
+      $("#fc-en").textContent = w.en || "—";
+    }
+
+    if (w.ex) {
+      $("#fc-ex-wrap").hidden = false;
+      $("#fc-ex").innerHTML = highlight(w.ex, w.word);
+      $("#fc-ex-vi").textContent = w.exVi || "";
+      $("#fc-ex-vi").hidden = !w.exVi;
+      $("#fc-speak-ex").hidden = !speech.supported;
+    } else $("#fc-ex-wrap").hidden = true;
+
+    var chips = w.tags.map(function (t) { return '<span class="tag">' + esc(t) + "</span>"; }).join("");
+    chips += '<span class="tag">box ' + w.level + "/5</span>";
+    if (w.note) chips += '<span class="tag" title="' + esc(w.note) + '">note</span>';
+    chips += '<button class="icon-btn' + (w.fav ? " is-on" : "") + '" data-act="fav-card" title="Favourite" style="margin-left:auto">' + ICON.star + "</button>";
+    chips += '<button class="icon-btn is-flag' + (w.hard ? " is-on" : "") + '" data-act="hard-card" title="Mark as hard">' + ICON.flag + "</button>";
+    $("#fc-tags").innerHTML = chips;
+
+    ["again", "hard", "good", "easy"].forEach(function (g) {
+      $("#g-" + g + "-t").textContent = g === "again" ? "later today" : fmtInterval(schedulePreview(w, g).interval);
+    });
+  }
+  function highlight(sentence, word) {
+    try { return esc(sentence).replace(formsRegex(word, "ig"), "<em>$&</em>"); }
+    catch (e) { return esc(sentence); }
+  }
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+  function flip() {
+    if (session.flipped || !session.item || session.item.kind !== "flash") return;
+    session.flipped = true;
+    var stage = $(".card-stage");
+    stage.classList.add("flipping");
+    setTimeout(function () { stage.classList.remove("flipping"); }, 340);
+    $("#flip").classList.add("flipped");
+    $("#fc-reveal").hidden = true;
+    setTimeout(function () { $("#fc-grades").hidden = false; }, 220);
+  }
+
+  function gradeCard(grade) {
+    if (!session.flipped || session.answered) return;
+    session.answered = true;
+    var w = session.item.word;
+    var before = w.level;
+    var res = applyGrade(w, grade);
+    if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
+    else if (res.down) floatBadge("Back to box 1", true);
+    session.stats.n++;
+    if (grade !== "again") session.stats.ok++;
+    if (res.up) session.stats.up++;
+    if (res.down) {
+      session.stats.down++;
+      if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
+    }
+    session.pos++;
+    renderChrome();
+    setTimeout(nextItem, 130);
+  }
+
+  /* ---------- quiz ---------- */
+  function showQuiz(w) {
+    $("#q-verdict").innerHTML = "";
+    $("#q-next-wrap").hidden = true;
+    $("#q-opts").innerHTML = "";
+    $("#q-type-row").hidden = true;
+    $("#q-input").value = "";
+    $("#q-sub").textContent = "";
+
+    var others = state.words.filter(function (x) { return x.id !== w.id; });
+    var canType = !!w.ex && formsRegex(w.word).test(w.ex);
+    var kinds = [];
+    if (others.length >= 3) kinds.push("mc-vi", "mc-en");
+    if (canType) kinds.push("type", "type");
+    if (!kinds.length) kinds.push("reveal");
+    if (session.dir === "en-vi") kinds = kinds.filter(function (k) { return k !== "mc-en"; });
+    if (session.dir === "vi-en") kinds = kinds.filter(function (k) { return k !== "mc-vi"; });
+    if (!kinds.length) kinds = others.length >= 3 ? ["mc-vi"] : ["type"];
+
+    var kind = session.forceKind || kinds[Math.floor(Math.random() * kinds.length)];
+    if (kind === "listen" && !speech.supported) kind = kinds[0];
+    session.qKind = kind;
+
+    // Dictation: sound first, spelling second. Nothing on screen gives the
+    // word away, so the only route to the answer is through the ear.
+    if (kind === "listen") {
+      $("#q-prompt").textContent = "Type what you hear";
+      $("#q-subject").className = "quiz-subject";
+      $("#q-subject").innerHTML =
+        '<button type="button" class="listen-orb" id="listen-orb" aria-label="Play the word again">' +
+        '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>' +
+        '<p class="listen-hint">Tap the speaker to hear it again</p>';
+      $("#q-sub").textContent = w.pos + "  ·  " + (w.word.split(/\s+/).length > 1 ? w.word.split(/\s+/).length + " words" : w.word.length + " letters");
+      $("#q-type-row").hidden = false;
+      $("#q-input").placeholder = "Spell the word you heard";
+      session.correctText = w.word;
+      setTimeout(function () {
+        speak(w.word, $("#listen-orb"));
+        $("#q-input").focus();
+      }, 260);
+      return;
+    }
+
+    $("#q-input").placeholder = "Type the missing word";
+    if (kind === "type") {
+      $("#q-prompt").textContent = "Fill in the blank";
+      var blanked = esc(w.ex).replace(formsRegex(w.word, "ig"), '<span class="blank">_____</span>');
+      $("#q-subject").className = "quiz-subject small";
+      $("#q-subject").innerHTML = blanked;
+      $("#q-sub").textContent = w.vi + "  ·  " + w.pos;
+      $("#q-type-row").hidden = false;
+      setTimeout(function () { $("#q-input").focus(); }, 60);
+      return;
+    }
+
+    var pool, correctText, subject, sub = "";
+    if (kind === "mc-vi") {
+      $("#q-prompt").textContent = "What does it mean?";
+      subject = w.word; sub = w.ipa || "";
+      correctText = w.vi;
+      pool = pickDistractors(w, others, "vi").concat([w.vi]);
+      $("#q-subject").className = "quiz-subject";
+    } else {
+      $("#q-prompt").textContent = "Which word fits this meaning?";
+      subject = w.vi; sub = w.pos;
+      correctText = w.word;
+      pool = pickDistractors(w, others, "word").concat([w.word]);
+      $("#q-subject").className = "quiz-subject small";
+    }
+    $("#q-subject").textContent = subject;
+    $("#q-sub").textContent = sub;
+
+    var opts = shuffle(pool);
+    $("#q-opts").innerHTML = opts.map(function (t, i) {
+      return '<button class="opt" data-val="' + esc(t) + '"><span class="opt-key">' + (i + 1) + "</span><span>" + esc(t) + "</span></button>";
+    }).join("");
+    stagger($$("#q-opts .opt"), 4);
+    session.correctText = correctText;
+  }
+
+  function pickDistractors(w, others, field) {
+    var samePos = shuffle(others.filter(function (x) { return x.pos === w.pos && x[field] && x[field] !== w[field]; }));
+    var rest = shuffle(others.filter(function (x) { return samePos.indexOf(x) < 0 && x[field]; }));
+    return samePos.concat(rest).slice(0, 3).map(function (x) { return x[field]; });
+  }
+
+  function answerQuiz(correct, chosenEl) {
+    if (session.answered) return;
+    session.answered = true;
+    var w = session.item.word;
+
+    $$("#q-opts .opt").forEach(function (b) {
+      b.disabled = true;
+      if (b.dataset.val === session.correctText) b.classList.add("correct");
+    });
+    if (!correct && chosenEl) chosenEl.classList.add("wrong");
+    $("#q-input").disabled = true;
+    $("#q-check").disabled = true;
+
+    var before = w.level;
+    var res = applyGrade(w, correct ? "good" : "again");
+    if (res.up) floatBadge("Box " + before + " → " + w.level);
+    else if (res.down) floatBadge("Back to box 1", true);
+    session.stats.n++;
+    if (correct) session.stats.ok++;
+    if (res.up) session.stats.up++;
+    if (res.down) {
+      session.stats.down++;
+      if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
+    }
+    session.pos++;
+
+    var nextIn = correct ? "Back in " + fmtInterval(w.interval) : "Back later in this session";
+    $("#q-verdict").innerHTML =
+      '<div class="verdict ' + (correct ? "ok" : "no") + '">' +
+        '<span class="vi-mark">' + (correct
+          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'
+          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>') + "</span>" +
+        "<div style='flex:1'><b>" + (correct ? "Correct — " + nextIn : "Not quite — the answer is " + esc(session.correctText || w.word)) + "</b>" +
+        "<p>" + esc(w.word) + (w.ipa ? " " + esc(w.ipa) + " " : " ") + "· " + esc(w.vi) + "</p>" +
+        (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
+          (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
+        "</div>" +
+        (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
+      "</div>";
+
+    $("#q-next-wrap").hidden = false;
+    $("#q-next").focus();
+    renderChrome();
+  }
+
+  function finishSession() {
+    var s = session.stats;
+    var acc = s.n ? Math.round(s.ok / s.n * 100) : 0;
+    $("#stage-flash").hidden = true;
+    $("#stage-quiz").hidden = true;
+    $("#stage-done").hidden = false;
+    $("#stage-done").classList.remove("stage-in");
+    void $("#stage-done").offsetWidth;
+    $("#stage-done").classList.add("stage-in");
+    $("#prog-bar").style.width = "100%";
+    $("#prog-text").textContent = s.n + " / " + s.n;
+    $("#sum-acc").dataset.v = 0;
+    countTo($("#sum-acc"), acc, "%");
+    $("#sum-line").textContent = s.n + (s.n === 1 ? " review" : " reviews") + " recalled correctly on the first try";
+    countTo($("#sum-count"), s.n);
+    countTo($("#sum-up"), s.up);
+    countTo($("#sum-down"), s.down);
+    var left = dueWords().length;
+    $("#sum-again").hidden = left === 0;
+    $("#sum-next").textContent = left
+      ? left + (left === 1 ? " word is" : " words are") + " still due today."
+      : "Nothing else is due today. Tomorrow: " + state.words.filter(function (w) { return w.due === dayOffsetKey(1); }).length + " words.";
+    session.active = false;
+    document.body.classList.remove("in-session");
+    renderChrome();
+  }
+

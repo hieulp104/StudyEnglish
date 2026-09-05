@@ -1,0 +1,182 @@
+    <!-- ==================== REVIEW ==================== -->
+    <section class="view" id="view-review">
+      <!-- setup -->
+      <div id="review-setup">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Review</div>
+            <h1>Build a session</h1>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="panel">
+            <div class="section-title">Method</div>
+            <div class="opt-group" id="mode-group">
+              <button class="mode-card" data-mode="flash" aria-pressed="true">
+                <b>Flashcards</b>
+                <span>Recall the meaning yourself, flip, then rate how hard it was. Your rating sets the next interval.</span>
+              </button>
+              <button class="mode-card" data-mode="quiz" aria-pressed="false">
+                <b>Quiz</b>
+                <span>Multiple choice and fill-in-the-blank, generated from your own vault. Instant right or wrong.</span>
+              </button>
+              <button class="mode-card" data-mode="listen" aria-pressed="false" id="mode-listen">
+                <b>Listening</b>
+                <span>Hear the word, type what you heard. The hardest gap for Vietnamese learners, and the fastest to close.</span>
+              </button>
+              <button class="mode-card" data-mode="mixed" aria-pressed="false">
+                <b>Mixed</b>
+                <span>Rotates cards, questions and dictation so recall never settles into one shape.</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="section-title">Scope</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="scope-pick">Which words</label>
+                <select id="scope-pick">
+                  <option value="due">Due today</option>
+                  <option value="all">All words</option>
+                  <option value="new">Never reviewed</option>
+                  <option value="hard">Marked hard</option>
+                  <option value="fav">Favourites</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tag-pick">Topic</label>
+                <select id="tag-pick"><option value="">All topics</option></select>
+              </div>
+              <div class="field">
+                <label for="len-pick">Session length</label>
+                <select id="len-pick">
+                  <option value="10">10 words</option>
+                  <option value="20" selected>20 words</option>
+                  <option value="40">40 words</option>
+                  <option value="999">Everything</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-pick">Direction</label>
+                <select id="dir-pick">
+                  <option value="en-vi">English → Vietnamese</option>
+                  <option value="vi-en">Vietnamese → English</option>
+                  <option value="both">Both ways</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap">
+              <button class="btn btn-primary btn-lg" id="begin-btn">Begin session</button>
+              <span style="font-size:13px;color:var(--ink-3)" id="scope-note"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- live session -->
+      <div id="review-session" hidden>
+        <div class="session-wrap">
+          <div class="session-top">
+            <button class="icon-btn" id="exit-session" aria-label="End session" title="End session">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+            <div class="progress"><i id="prog-bar"></i></div>
+            <div class="session-count" id="prog-text">0 / 0</div>
+          </div>
+
+          <!-- flashcard -->
+          <div id="stage-flash" hidden>
+            <div class="card-stage">
+              <div class="flip" id="flip">
+                <div class="face face-front">
+                  <div class="pos" id="fc-pos">noun</div>
+                  <div class="card-word" id="fc-word">word</div>
+                  <div class="card-ipa" id="fc-ipa"></div>
+                  <div class="card-row">
+                    <button class="icon-btn speak" id="fc-speak" aria-label="Play pronunciation">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="face face-back">
+                  <div class="def-block">
+                    <div class="def-k">Vietnamese</div>
+                    <div class="def-vi" id="fc-vi"></div>
+                  </div>
+                  <div class="def-block">
+                    <div class="def-k">In English</div>
+                    <div class="def-en" id="fc-en"></div>
+                  </div>
+                  <div class="example" id="fc-ex-wrap">
+                    <div style="flex:1">
+                      <p id="fc-ex"></p>
+                      <p class="ex-vi" id="fc-ex-vi"></p>
+                    </div>
+                    <button class="icon-btn speak" id="fc-speak-ex" aria-label="Play example sentence">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                    </button>
+                  </div>
+                  <div class="card-foot" id="fc-tags"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="fc-reveal">
+              <button class="btn btn-primary btn-lg" id="reveal-btn" style="width:100%">Show answer</button>
+              <p class="hint-row"><span class="kbd">Space</span> to flip</p>
+            </div>
+
+            <div id="fc-grades" hidden>
+              <div class="grade-row">
+                <button class="grade g-again" data-grade="again"><b>Again</b><span id="g-again-t">1d</span></button>
+                <button class="grade g-hard" data-grade="hard"><b>Hard</b><span id="g-hard-t">2d</span></button>
+                <button class="grade g-good" data-grade="good"><b>Good</b><span id="g-good-t">4d</span></button>
+                <button class="grade g-easy" data-grade="easy"><b>Easy</b><span id="g-easy-t">9d</span></button>
+              </div>
+              <p class="hint-row"><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> <span class="kbd">4</span> to rate</p>
+            </div>
+          </div>
+
+          <!-- quiz -->
+          <div id="stage-quiz" hidden>
+            <div class="quiz-card">
+              <div class="quiz-prompt" id="q-prompt">Choose the meaning</div>
+              <div class="quiz-subject" id="q-subject"></div>
+              <div class="quiz-sub" id="q-sub"></div>
+              <div class="opts" id="q-opts"></div>
+              <form class="type-row" id="q-type-row" hidden autocomplete="off">
+                <input type="text" id="q-input" placeholder="Type the missing word" autocapitalize="off" autocorrect="off" spellcheck="false">
+                <button class="btn btn-primary" type="submit" id="q-check">Check</button>
+              </form>
+              <div id="q-verdict"></div>
+            </div>
+            <div id="q-next-wrap" hidden style="margin-top:16px">
+              <button class="btn btn-primary btn-lg" id="q-next" style="width:100%">Next</button>
+              <p class="hint-row"><span class="kbd">Enter</span> to continue</p>
+            </div>
+          </div>
+
+          <!-- summary -->
+          <div id="stage-done" hidden>
+            <div class="quiz-card summary">
+              <div class="eyebrow">Session complete</div>
+              <div class="big" id="sum-acc">100%</div>
+              <p style="color:var(--ink-3);margin-top:6px" id="sum-line">recalled correctly</p>
+              <dl class="summary-stats">
+                <div><dt>Reviewed</dt><dd id="sum-count">0</dd></div>
+                <div><dt>Levelled up</dt><dd id="sum-up">0</dd></div>
+                <div><dt>Back to box 1</dt><dd id="sum-down">0</dd></div>
+              </dl>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+                <button class="btn btn-primary" id="sum-again">Review what is still due</button>
+                <button class="btn" id="sum-home">Back to today</button>
+              </div>
+              <p style="font-size:12.5px;color:var(--ink-3);margin-top:18px" id="sum-next"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+

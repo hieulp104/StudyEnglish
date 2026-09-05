@@ -1,0 +1,51 @@
+# Recall Vault — bật lên bằng:  docker compose up -d
+# Rồi mở http://localhost:3100
+#
+# Cổng lệch mặc định để không đụng các dự án khác đang chạy trên máy:
+#   Postgres 5434  (5432 là aichatbot_postgres, 5433 là tamnest-postgres)
+#   App      3100  (3000 để dành cho Tâm Nest)
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: recall-vault-db
+    environment:
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: recall
+      POSTGRES_DB: recall_vault
+      # Postgres cần locale này để so sánh chuỗi tiếng Việt cho đúng
+      LANG: C.UTF-8
+    ports:
+      - "5434:5432"
+    volumes:
+      - recall-db-data:/var/lib/postgresql/data
+      # init.sql chỉ chạy MỘT LẦN, lúc volume còn trống. Sửa lược đồ sau này
+      # thì phải: docker compose down -v  (xoá luôn dữ liệu) rồi up lại.
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall -d recall_vault"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    build: ./server
+    container_name: recall-vault-app
+    environment:
+      DATABASE_URL: postgres://recall:recall@db:5432/recall_vault
+      PORT: "3100"
+      SITE_DIR: /app/site
+    ports:
+      - "3100:3100"
+    volumes:
+      # Gắn thư mục dự án ở chế độ chỉ đọc: chạy `npm run build` trên máy là
+      # trang mới có hiệu lực ngay, không phải build lại image.
+      - ./:/app/site:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  recall-db-data:

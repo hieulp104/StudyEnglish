@@ -1,0 +1,23 @@
+# ---- Sinh ra bởi `npm run build` ----------------------------------------
+# Không commit: mỗi lần build là một diff 160KB, xem lịch sử không nổi.
+# Sau khi clone, chạy `npm run build` là có lại đầy đủ.
+recall-vault.html
+recall-vault-local.html
+docs/huong-dan-su-dung.html
+
+# ---- Sinh ra bởi `node scripts/make-tech-deck.mjs` -----------------------
+# File này nhúng ngày đến hạn tính từ hôm nay, nên nội dung đổi mỗi ngày.
+# Bản nguồn thật nằm ở scripts/ và src/modules/vocabulary/sample-deck.js
+technology-vocab.json
+
+# ---- Phụ thuộc ----------------------------------------------------------
+node_modules/
+
+# ---- Máy này thôi -------------------------------------------------------
+# Lối tắt Windows trỏ tới đường dẫn tuyệt đối trên ổ E:
+*.lnk
+
+# ---- Rác hệ điều hành ---------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store

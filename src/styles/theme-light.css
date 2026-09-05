@@ -1,0 +1,44 @@
+/* ============================================================
+   THEME SÁNG — đây là bảng màu gốc. theme-dark.css chỉ định
+   nghĩa lại đúng những token này, không thêm token mới.
+   Ba trạng thái theme: sáng có dấu, tối có dấu, và mặc định hệ
+   thống không dấu — xem theme-dark.css.
+   ============================================================ */
+:root{
+  color-scheme: light;
+
+  /* nền và đường kẻ */
+  --bg:#EDF0EF;
+  --surface:#FFFFFF;
+  --surface-2:#F5F8F7;
+  --surface-3:#E7ECEA;
+  --line:#DCE3E1;
+  --line-strong:#C2CDCA;
+
+  /* chữ */
+  --ink:#111A19;
+  --ink-2:#3C4A48;
+  --ink-3:#6C7B79;
+
+  /* màu nhấn — dẫn hướng sự tập trung */
+  --accent:#0F7A70;
+  --accent-hover:#0C645C;
+  --accent-soft:#D8EDE9;
+  --accent-line:#9CCFC8;
+  --on-accent:#FFFFFF;
+
+  /* vàng — chỉ dùng cho streak và hộp 5 */
+  --gold:#9C6A22;
+  --gold-soft:#F5E8D2;
+
+  /* đúng / sai */
+  --good:#2C7A4B;
+  --good-soft:#DCEEE2;
+  --bad:#B0402C;
+  --bad-soft:#F6E0DB;
+
+  /* đổ bóng */
+  --shadow-sm:0 1px 2px rgba(12,40,37,.06);
+  --shadow-md:0 1px 2px rgba(12,40,37,.05), 0 10px 24px -14px rgba(12,40,37,.28);
+  --shadow-lg:0 2px 4px rgba(12,40,37,.05), 0 24px 60px -28px rgba(12,40,37,.40);
+}

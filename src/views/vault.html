@@ -1,0 +1,43 @@
+    <!-- ==================== VAULT ==================== -->
+    <section class="view" id="view-vault">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Vocabulary vault</div>
+          <h1 id="vault-title">Your words</h1>
+          <p class="sub" id="vault-sub"></p>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="data-btn-2">Backup</button>
+          <button class="btn btn-primary" id="add-btn-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add word
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="q-search" placeholder="Search word, meaning or example…" aria-label="Search the vault">
+        </div>
+        <select id="f-tag" aria-label="Filter by topic"><option value="">All topics</option></select>
+        <select id="f-pos" aria-label="Filter by part of speech"><option value="">All types</option></select>
+        <select id="f-flag" aria-label="Filter by status">
+          <option value="">Everything</option>
+          <option value="due">Due today</option>
+          <option value="fav">Favourites</option>
+          <option value="hard">Marked hard</option>
+          <option value="new">Never reviewed</option>
+        </select>
+        <select id="f-sort" aria-label="Sort">
+          <option value="added">Newest first</option>
+          <option value="az">A → Z</option>
+          <option value="za">Z → A</option>
+          <option value="level">Least mastered</option>
+          <option value="due">Due soonest</option>
+        </select>
+      </div>
+
+      <div class="list" id="vault-list"></div>
+    </section>
+

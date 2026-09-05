@@ -1,0 +1,38 @@
+    <!-- ==================== PROGRESS ==================== -->
+    <section class="view" id="view-stats">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Progress</div>
+          <h1>How the vault is settling in</h1>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat is-streak"><div class="stat-k">Current streak</div><div class="stat-v" id="p-streak">0 <small>days</small></div></div>
+        <div class="stat"><div class="stat-k">Best streak</div><div class="stat-v" id="p-best">0 <small>days</small></div></div>
+        <div class="stat"><div class="stat-k">Total reviews</div><div class="stat-v" id="p-reviews">0</div></div>
+        <div class="stat"><div class="stat-k">Accuracy</div><div class="stat-v" id="p-acc">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="section-title">Leitner boxes</div>
+          <div class="bar-chart" id="box-chart"></div>
+        </div>
+        <div class="panel">
+          <div class="section-title">Reviews per day</div>
+          <div class="col-chart" id="day-chart"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:18px">
+        <div class="section-title">Coming due — next 30 days</div>
+        <div class="forecast" id="forecast"></div>
+        <p style="font-size:12px;color:var(--ink-3);margin-top:12px" id="forecast-note"></p>
+      </div>
+
+      <div class="panel" style="margin-top:18px">
+        <div class="section-title">Topics</div>
+        <div class="bar-chart" id="tag-chart"></div>
+      </div>
+    </section>

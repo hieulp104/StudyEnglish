@@ -1,0 +1,9 @@
+# Giữ LF trong repo dù làm việc trên Windows. Không có dòng này thì Git sẽ
+# đổi qua lại CRLF và mọi file hiện lên như bị sửa toàn bộ.
+* text=auto eol=lf
+
+# File nhị phân, đừng đụng vào
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary

@@ -1,0 +1,128 @@
+/* =========================================================================
+   MOTION LAYER
+   Every movement below is tied to a state the learner changed: a view they
+   opened, a card they answered, a word that climbed a box. Nothing loops
+   for decoration except the two ambient touches on the Today panel.
+   ========================================================================= */
+@keyframes riseIn{from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:none}}
+@keyframes riseInSm{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes popIn{0%{opacity:0;transform:scale(.82)}62%{transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes cardOut{from{opacity:1}to{opacity:0;transform:translateY(-12px) scale(.975)}}
+@keyframes ripple{to{transform:scale(2.8);opacity:0}}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,8px) scale(.9)}18%{opacity:1;transform:translate(-50%,-6px) scale(1)}68%{opacity:1}100%{opacity:0;transform:translate(-50%,-56px) scale(.96)}}
+@keyframes drawIn{to{stroke-dashoffset:0}}
+@keyframes sheen{from{background-position:220% 0}to{background-position:-120% 0}}
+@keyframes drift{0%,100%{background-position:100% 0%}50%{background-position:58% 34%}}
+@keyframes glow{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 30px var(--accent-line)}}
+@keyframes orb{0%{box-shadow:0 0 0 0 var(--accent-line)}70%{box-shadow:0 0 0 24px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes spinSwap{from{transform:rotate(-140deg) scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* --- sliding nav indicator (one object that travels, not four that blink) - */
+.nav{position:relative}
+.nav-item{position:relative;z-index:1}
+.nav-item[aria-current="page"]{background:transparent}
+.nav-pill{
+  position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;
+  background:var(--accent-soft);border-radius:var(--r-md);
+  transition:transform .46s var(--spring),width .46s var(--spring),height .34s var(--ease),opacity .2s ease;
+}
+.nav-pill.ready{opacity:1}
+
+/* --- entrances ----------------------------------------------------------- */
+.view.active{animation:none}
+.view.active > *{animation:riseIn .5s var(--ease) backwards}
+.view.active > *:nth-child(2){animation-delay:55ms}
+.view.active > *:nth-child(3){animation-delay:105ms}
+.view.active > *:nth-child(4){animation-delay:150ms}
+.view.active > *:nth-child(n+5){animation-delay:190ms}
+.list.animate-rows .row{animation:riseInSm .4s var(--ease) backwards;animation-delay:calc(var(--i,0) * 24ms)}
+.chip,.streak-cell,.col{animation:riseInSm .42s var(--ease) backwards;animation-delay:calc(var(--i,0) * 26ms)}
+.opts .opt{animation:riseInSm .34s var(--ease) backwards;animation-delay:calc(var(--i,0) * 45ms)}
+.bar-fill{transition-delay:calc(var(--i,0) * 45ms)}
+.col i{transition-delay:calc(var(--i,0) * 22ms)}
+
+/* --- tactile controls ---------------------------------------------------- */
+.btn{transition:transform .24s var(--spring),background-color .18s ease,border-color .18s ease,box-shadow .24s ease}
+.btn:hover{transform:translateY(-1.5px)}
+.btn-primary:hover{box-shadow:0 8px 20px -10px var(--accent)}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn:disabled:hover{transform:none;box-shadow:none}
+.icon-btn{transition:transform .24s var(--spring),background-color .18s ease,color .18s ease}
+.icon-btn:hover{transform:translateY(-1px) scale(1.07)}
+.icon-btn:active{transform:scale(.88)}
+.icon-btn.is-on{animation:popIn .36s var(--spring)}
+.chip{transition:transform .24s var(--spring),border-color .18s ease,background-color .18s ease,color .18s ease}
+.chip:hover{transform:translateY(-2px)}
+.mode-card{transition:transform .26s var(--spring),border-color .18s ease,background-color .18s ease}
+.grade{transition:transform .24s var(--spring),border-color .18s ease,background-color .18s ease;position:relative;overflow:hidden}
+.opt{transition:transform .22s var(--spring),border-color .18s ease,background-color .18s ease;position:relative;overflow:hidden}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.14;transform:scale(0);animation:ripple .62s var(--ease) forwards;pointer-events:none}
+.panel,.rail,.list,.face,.quiz-card,.stat,.focus,dialog{transition:background-color .35s ease,border-color .35s ease}
+
+/* --- vault rows get an accent edge on hover ------------------------------ */
+.row{position:relative}
+.row::before{
+  content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;
+  border-radius:0 2px 2px 0;background:var(--accent);
+  transform:scaleY(0);transition:transform .3s var(--ease);
+}
+.row:hover::before{transform:scaleY(1)}
+
+/* --- Today: two ambient touches, both meaning something ------------------ */
+.focus{background-size:220% 220%;animation:drift 24s ease-in-out infinite}
+.focus-num.has-due{animation:glow 4s ease-in-out infinite}
+
+/* --- progress bar carries a slow sheen while a session runs -------------- */
+.progress i{position:relative;overflow:hidden}
+.progress i::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.5) 50%,transparent 80%);
+  background-size:240% 100%;animation:sheen 2.6s linear infinite;
+}
+
+/* --- session card swap --------------------------------------------------- */
+.session-wrap{position:relative}
+.stage-out{animation:cardOut .2s var(--ease) forwards}
+.stage-in{animation:cardIn .46s var(--ease)}
+.card-stage{transition:transform .34s var(--ease)}
+.card-stage.flipping{transform:scale(1.018)}
+.float-badge{
+  position:absolute;left:50%;top:38%;z-index:6;pointer-events:none;
+  padding:6px 15px;border-radius:99px;font-size:13px;font-weight:600;
+  background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-md);
+  animation:floatUp 1.2s var(--ease) forwards;white-space:nowrap;
+}
+.float-badge.is-down{background:var(--bad);color:#fff}
+.verdict .vi-mark path{stroke-dasharray:34;stroke-dashoffset:34;animation:drawIn .5s var(--ease) .05s forwards}
+
+/* --- listening drill ----------------------------------------------------- */
+.listen-orb{
+  width:98px;height:98px;border-radius:50%;margin:4px auto 10px;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line);
+  transition:transform .26s var(--spring);
+}
+.listen-orb:hover{transform:scale(1.06)}
+.listen-orb:active{transform:scale(.95)}
+.listen-orb.is-speaking{animation:orb 1.7s ease-out infinite}
+.listen-hint{text-align:center;font-size:12.5px;color:var(--ink-3)}
+
+/* --- theme toggle -------------------------------------------------------- */
+#theme-icon{display:inline-grid;place-items:center;transition:transform .5s var(--spring)}
+#theme-btn:hover #theme-icon{transform:rotate(30deg)}
+#theme-icon.swap{animation:spinSwap .5s var(--ease)}
+dialog[open]::backdrop{animation:fadeIn .25s ease}
+
+/* --- forecast ------------------------------------------------------------ */
+.forecast{display:flex;align-items:flex-end;gap:3px;height:104px;overflow-x:auto;padding-top:6px}
+.fc-col{flex:1 0 10px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
+.fc-col i{
+  display:block;width:100%;border-radius:4px 4px 2px 2px;height:0;
+  background:var(--accent-soft);border:1px solid var(--accent-line);
+  transition:height .6s var(--ease);transition-delay:calc(var(--i,0) * 16ms);
+}
+.fc-col i.today{background:var(--accent);border-color:var(--accent)}
+.fc-col i.none{background:var(--surface-3);border-color:var(--line)}
+.fc-col span{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+

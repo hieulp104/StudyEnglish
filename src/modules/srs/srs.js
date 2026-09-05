@@ -1,0 +1,112 @@
+  /* =========================================================================
+     2. SPACED REPETITION ENGINE
+     A Leitner box system (levels 1–5) with an SM-2 style ease factor.
+
+     • Every word sits in a box. The box sets the base interval:
+         box 1 → 1 day, box 2 → 3, box 3 → 7, box 4 → 16, box 5 → 35 days.
+       Those steps roughly track the forgetting curve: each successful recall
+       leaves the memory decaying more slowly, so the next test can wait longer.
+     • The ease factor (1.3–3.0) personalises those steps per word. Words you
+       find easy stretch out faster; words you keep fumbling stay tight even at
+       the same box, which is what SM-2 added over plain Leitner.
+     • A wrong answer drops the word straight back to box 1 and shaves the ease.
+       Partial credit would let a half-forgotten word keep a long interval,
+       and that is exactly how leeches survive in a deck.
+     • "Again" schedules the word for later in the same session rather than a
+       future day — relearning works best while the failure is still fresh.
+     ========================================================================= */
+  var BOX = [0, 1, 3, 7, 16, 35];      // base interval in days, indexed by box 1..5
+  var MAX_BOX = 5;
+  var EASE_MIN = 1.3, EASE_MAX = 3.0, EASE_DEFAULT = 2.5;
+
+  function baseFor(level) { return BOX[Math.max(1, Math.min(MAX_BOX, level))]; }
+
+  // Pure function: what a grade WOULD do to a word. Used both to apply the
+  // answer and to print the interval preview under each grade button.
+  function schedulePreview(w, grade) {
+    var ease = w.ease || EASE_DEFAULT;
+    var level = w.level || 1;
+    var interval = w.interval || 0;
+
+    if (grade === "again") {
+      // Lapse: back to box 1, ease penalty, and re-queue inside this session.
+      level = 1;
+      ease = Math.max(EASE_MIN, ease - 0.2);
+      interval = 0;
+    } else if (grade === "hard") {
+      // Recalled, but slowly. Hold the box, tighten the ease, shorten the gap.
+      ease = Math.max(EASE_MIN, ease - 0.15);
+      interval = Math.max(1, Math.round(baseFor(level) * 0.6 * (ease / EASE_DEFAULT)));
+    } else if (grade === "good") {
+      level = Math.min(MAX_BOX, level + 1);
+      interval = level < MAX_BOX
+        ? Math.round(baseFor(level) * (ease / EASE_DEFAULT))
+        // Past the top box there is no bigger box left, so the interval itself
+        // keeps multiplying by ease — this is where SM-2 takes over from Leitner.
+        : Math.max(BOX[MAX_BOX], Math.round(interval * ease));
+    } else { // easy
+      ease = Math.min(EASE_MAX, ease + 0.15);
+      level = Math.min(MAX_BOX, level + 1);
+      interval = level < MAX_BOX
+        ? Math.round(baseFor(level) * (ease / EASE_DEFAULT) * 1.35)
+        : Math.max(BOX[MAX_BOX], Math.round(interval * ease * 1.2));
+    }
+    if (grade !== "again") interval = Math.max(1, Math.min(365, interval));
+    return { level: level, ease: ease, interval: interval };
+  }
+
+  // Commit a grade to the word and write the day's review log.
+  function applyGrade(w, grade) {
+    var before = w.level;
+    var next = schedulePreview(w, grade);
+    w.level = next.level;
+    w.ease = next.ease;
+    w.interval = next.interval;
+    w.due = dayOffsetKey(next.interval);          // interval 0 → due today again
+    w.reps += 1;
+    w.lastReview = todayKey();
+    if (grade === "again") { w.lapses += 1; w.hard = true; }
+    if (grade === "easy" && w.hard && w.level >= 3) w.hard = false;
+
+    var k = todayKey();
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0 };
+    state.log[k].reviews += 1;
+    if (grade !== "again") state.log[k].correct += 1;
+
+    var s = streak();
+    if (s > state.best) state.best = s;
+    save();
+    return { up: next.level > before, down: grade === "again" };
+  }
+
+  function isDue(w) { return w.due <= todayKey(); }
+  function dueWords() { return state.words.filter(isDue); }
+
+  function fmtInterval(days) {
+    if (days <= 0) return "later today";
+    if (days === 1) return "1d";
+    if (days < 7) return days + "d";
+    if (days < 30) return Math.round(days / 7) + "w";
+    if (days < 365) return Math.round(days / 30) + "mo";
+    return Math.round(days / 365) + "y";
+  }
+  function dueLabel(w) {
+    var diff = daysBetween(w.due, todayKey());
+    if (w.reps === 0) return "new";
+    if (diff <= 0) return "due now";
+    if (diff === 1) return "tomorrow";
+    return "in " + fmtInterval(diff);
+  }
+
+  /* --- streak: consecutive study days, ending today or yesterday ---------- */
+  function streak() {
+    var n = 0;
+    var start = state.log[todayKey()] && state.log[todayKey()].reviews > 0 ? 0 : 1;
+    if (start === 1 && !(state.log[dayOffsetKey(-1)] && state.log[dayOffsetKey(-1)].reviews > 0)) return 0;
+    for (var i = start; i < 400; i++) {
+      var e = state.log[dayOffsetKey(-i)];
+      if (e && e.reviews > 0) n++; else break;
+    }
+    return n;
+  }
+

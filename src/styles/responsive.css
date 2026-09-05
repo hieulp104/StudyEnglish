@@ -1,0 +1,48 @@
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{
+    position:sticky;top:0;z-index:20;height:auto;border-right:0;border-bottom:1px solid var(--line);
+    flex-direction:row;align-items:center;gap:10px;padding:10px 13px;overflow-x:auto;
+  }
+  .brand-sub{display:none}
+  .nav{flex-direction:row;gap:4px;flex:1}
+  .nav-label{display:none}
+  .nav-item{padding:7px 10px;white-space:nowrap;width:auto}
+  .nav-item .lbl{display:none}
+  .nav-item[aria-current="page"] .lbl{display:inline}
+  .nav-count{margin-left:0}
+  .rail-foot{margin-top:0;padding-top:0;border-top:0;flex-direction:row;align-items:center;gap:6px}
+  .rail-foot .field-mini label{display:none}
+  .rail-foot .field-mini select{width:96px;font-size:12px;padding:6px 8px}
+  .main{padding:22px 15px 80px}
+  .focus{grid-template-columns:minmax(0,1fr);padding:24px}
+  .focus-num{font-size:52px}
+  .focus-actions{min-width:0}
+  .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .list-head{display:none}
+  .row{grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;padding:14px 15px;align-items:start}
+  .row-word{grid-column:1/2}
+  .row-mean{grid-column:1/2}
+  .row-pos{grid-column:1/2;order:5}
+  .row-due{grid-column:1/2;order:6}
+  .row-acts{grid-row:1/3;grid-column:2/3}
+  .page-head h1{font-size:25px}
+  .card-word{font-size:34px}
+  .quiz-subject{font-size:27px}
+  .quiz-card{padding:24px}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .grade-row{grid-template-columns:repeat(2,1fr)}
+  .face{padding:24px}
+  .summary-stats{grid-template-columns:1fr}
+  .bar-line{grid-template-columns:96px minmax(0,1fr) 42px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+
+@media (max-width:900px){
+  /* 5 nút trên một dòng hẹp thì tràn — cho xuống hai hàng, cụm nút vẫn nằm
+     trong ô đã trải sẵn hai dòng lưới nên không đội cao thêm. */
+  .row-acts{flex-wrap:wrap;max-width:106px}
+}
