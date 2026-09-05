@@ -49,6 +49,7 @@
     session.mode = mode;
     session.dir = opts.dir || $("#dir-pick").value || "en-vi";
     session.requeued = {};
+    session.learning = {};
     session.settledIds = {};
     session.settled = 0;
     session.stats = { n: 0, ok: 0, up: 0, down: 0 };
@@ -116,6 +117,62 @@
     $("#prog-text").textContent = done + " / " + total + (pending ? "  ·  " + pending + " học lại" : "");
   }
 
+  /* =========================================================================
+     NHẮC LẠI GIÃN DẦN TRONG BUỔI (Landauer & Bjork, 1978)
+
+     Từ quên xong mà đẩy xuống cuối hàng đợi thì hoặc là quá gần (vẫn còn
+     trong trí nhớ ngắn hạn, nhớ lại chẳng tốn công nên chẳng học được gì),
+     hoặc quá xa. Cách hiệu quả hơn là giãn dần: gặp lại sau 3 thẻ, nhớ được
+     thì lần sau 8 thẻ, rồi 15. Mỗi lần đều phải gắng sức vừa đủ.
+     ========================================================================= */
+  var RELEARN_GAPS = [3, 8, 15];
+
+  function reinsert(id, gap) {
+    var at = Math.min(session.queue.length, session.pos + 1 + gap);
+    session.queue.splice(at, 0, id);
+  }
+
+  /* Bộ não chung của việc chấm điểm — flashcard và quiz đều đi qua đây, nên
+     luật học chỉ tồn tại ở một chỗ duy nhất.
+     Trả về { learning, step, up, down } để bên gọi hiển thị cho đúng. */
+  function recordAnswer(w, grade) {
+    var correct = grade !== "again";
+    var steps = session.learning[w.id];
+    var inLearning = steps !== undefined || w.reps === 0;
+    if (steps === undefined) steps = 0;
+
+    // --- Từ mới, trả lời đúng nhưng chưa đủ số lần: đây là một bước học ---
+    if (inLearning && correct && steps + 1 < LEARN_STEPS) {
+      session.learning[w.id] = steps + 1;
+      applyLearningStep(w);
+      reinsert(w.id, LEARN_GAP);
+      session.stats.n++; session.stats.ok++;
+      return { learning: true, step: steps + 1, of: LEARN_STEPS, up: false, down: false };
+    }
+
+    // --- Mọi trường hợp còn lại: chấm điểm thật, có giãn cách ---
+    if (inLearning && correct) delete session.learning[w.id];   // tốt nghiệp
+    if (inLearning && !correct) session.learning[w.id] = 0;      // học lại từ đầu
+
+    var res = applyGrade(w, grade);
+    session.stats.n++;
+    if (correct) session.stats.ok++;
+    if (res.up) session.stats.up++;
+
+    if (res.down) {
+      session.stats.down++;
+      var times = session.requeued[w.id] || 0;
+      if (times < RELEARN_GAPS.length) {
+        session.requeued[w.id] = times + 1;
+        reinsert(w.id, RELEARN_GAPS[times]);
+      }
+    } else if (!session.settledIds[w.id]) {
+      session.settledIds[w.id] = true;
+      session.settled++;
+    }
+    return { learning: false, up: res.up, down: res.down };
+  }
+
   /* --- Giữ phiên ôn qua F5 ------------------------------------------------
    * Điểm chấm của từng thẻ được ghi xuống Postgres ngay lập tức, nhưng vị trí
    * trong phiên thì chỉ nằm trong bộ nhớ — F5 là mất, và bạn phải bắt đầu lại
@@ -129,6 +186,7 @@
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         day: todayKey(), queue: session.queue, pos: session.pos, total: session.total,
         mode: session.mode, dir: session.dir, requeued: session.requeued,
+        learning: session.learning,
         settledIds: session.settledIds, settled: session.settled, stats: session.stats
       }));
     } catch (e) { /* hết chỗ thì thôi, không đáng làm hỏng buổi học */ }
@@ -155,6 +213,7 @@
     session.queue = s.queue; session.pos = s.pos; session.total = s.total;
     session.mode = s.mode; session.dir = s.dir;
     session.requeued = s.requeued || {};
+    session.learning = s.learning || {};
     session.settledIds = s.settledIds || {};
     session.settled = s.settled || 0;
     session.stats = s.stats || { n: 0, ok: 0, up: 0, down: 0 };
@@ -204,6 +263,15 @@
       $("#fc-speak-ex").hidden = !speech.supported;
     } else $("#fc-ex-wrap").hidden = true;
 
+    // Sai quá nhiều lần thì lặp thêm không giải quyết được gì — phải đổi cách nhớ.
+    var leech = $("#fc-leech");
+    if (isLeech(w)) {
+      leech.hidden = false;
+      leech.innerHTML = "<b>Từ này bạn đã quên " + w.lapses + " lần</b>" +
+        "Lặp thêm sẽ không ăn thua. Hãy sửa từ này và thêm một cái móc vào ô Note: " +
+        "một hình ảnh, một từ tiếng Việt nghe giống, hoặc một câu ví dụ của chính bạn.";
+    } else leech.hidden = true;
+
     var chips = w.tags.map(function (t) { return '<span class="tag">' + esc(t) + "</span>"; }).join("");
     chips += '<span class="tag">box ' + w.level + "/5</span>";
     if (w.note) chips += '<span class="tag" title="' + esc(w.note) + '">note</span>';
@@ -237,18 +305,10 @@
     session.answered = true;
     var w = session.item.word;
     var before = w.level;
-    var res = applyGrade(w, grade);
-    if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
+    var res = recordAnswer(w, grade);
+    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
+    else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
     else if (res.down) floatBadge("Back to box 1", true);
-    session.stats.n++;
-    if (grade !== "again") session.stats.ok++;
-    if (res.up) session.stats.up++;
-    if (res.down) {
-      session.stats.down++;
-      if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
-    } else if (!session.settledIds[w.id]) {
-      session.settledIds[w.id] = true; session.settled++;
-    }
     session.pos++;
     saveSessionState();
     renderChrome();
@@ -274,7 +334,33 @@
     if (session.dir === "vi-en") kinds = kinds.filter(function (k) { return k !== "mc-vi"; });
     if (!kinds.length) kinds = others.length >= 3 ? ["mc-vi"] : ["type"];
 
-    var kind = session.forceKind || kinds[Math.floor(Math.random() * kinds.length)];
+    /* =====================================================================
+       ĐỘ KHÓ TRUY HỒI TĂNG DẦN THEO HỘP
+
+       Bắt gõ chính tả một từ vừa gặp lần đầu chỉ làm người học nản và bỏ.
+       Nhưng cứ cho chọn 1 trong 4 mãi thì mãi chỉ NHẬN RA từ chứ không bao
+       giờ TỰ BẬT RA được nó khi nói. Nên nâng dần đòi hỏi theo mức thành thạo:
+
+         hộp 1–2  nhận diện        chọn nghĩa trong 4 đáp án
+         hộp 3–4  gợi nhớ có tựa   điền từ vào chỗ trống trong câu
+         hộp 5    tự sản sinh      thấy nghĩa tiếng Việt, tự bật ra từ tiếng Anh
+
+       Đây là hiệu ứng generation: càng phải tự tạo ra câu trả lời thì dấu vết
+       nhớ càng sâu — nhưng chỉ đúng khi người học đã đủ vốn để tạo ra được.
+       ===================================================================== */
+    function preferredKinds(level) {
+      if (level <= 2) return ["mc-vi", "mc-en", "type"];
+      if (level <= 4) return ["type", "mc-en", "mc-vi"];
+      return ["mc-en", "type", "mc-vi"];
+    }
+    var kind = session.forceKind;
+    if (!kind) {
+      var wanted = preferredKinds(w.level).filter(function (k) { return kinds.indexOf(k) > -1; });
+      // Vẫn để 1 phần 4 cơ hội cho kiểu khác, tránh việc đoán trước được đề bài
+      kind = (wanted.length && Math.random() > 0.25)
+        ? wanted[0]
+        : kinds[Math.floor(Math.random() * kinds.length)];
+    }
     if (kind === "listen" && !speech.supported) kind = kinds[0];
     session.qKind = kind;
 
@@ -355,18 +441,10 @@
     $("#q-check").disabled = true;
 
     var before = w.level;
-    var res = applyGrade(w, correct ? "good" : "again");
-    if (res.up) floatBadge("Box " + before + " → " + w.level);
+    var res = recordAnswer(w, correct ? "good" : "again");
+    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
+    else if (res.up) floatBadge("Box " + before + " → " + w.level);
     else if (res.down) floatBadge("Back to box 1", true);
-    session.stats.n++;
-    if (correct) session.stats.ok++;
-    if (res.up) session.stats.up++;
-    if (res.down) {
-      session.stats.down++;
-      if (!session.requeued[w.id]) { session.requeued[w.id] = true; session.queue.push(w.id); }
-    } else if (!session.settledIds[w.id]) {
-      session.settledIds[w.id] = true; session.settled++;
-    }
     session.pos++;
 
     var nextIn = correct ? "Back in " + fmtInterval(w.interval) : "Back later in this session";

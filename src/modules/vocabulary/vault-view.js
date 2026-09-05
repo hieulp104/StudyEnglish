@@ -50,7 +50,8 @@
         '<div class="row-mean"><div class="vi">' + esc(w.vi) + '</div><div class="en">' + esc(w.en || w.ex) + "</div></div>" +
         '<div class="row-pos"><span class="pos">' + esc(w.pos) + "</span></div>" +
         "<div>" + pips(w.level, w.reps) + "</div>" +
-        '<div class="row-due' + (isDue(w) ? " is-due" : "") + '">' + dueLabel(w) + "</div>" +
+        '<div class="row-due' + (isDue(w) ? " is-due" : "") + '">' + dueLabel(w) +
+          (isLeech(w) ? '<div><span class="pill pill-leech">quên ' + w.lapses + " lần</span></div>" : "") + "</div>" +
         '<div class="row-acts">' +
           '<button class="icon-btn speak-btn" data-act="speak" title="Pronounce">' + ICON.speak + "</button>" +
           '<button class="icon-btn' + (w.fav ? " is-on" : "") + '" data-act="fav" title="Favourite" aria-pressed="' + !!w.fav + '">' + ICON.star + "</button>" +

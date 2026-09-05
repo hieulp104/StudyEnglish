@@ -68,16 +68,56 @@
     if (grade === "again") { w.lapses += 1; w.hard = true; }
     if (grade === "easy" && w.hard && w.level >= 3) w.hard = false;
 
-    var k = todayKey();
-    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0 };
-    state.log[k].reviews += 1;
-    if (grade !== "again") state.log[k].correct += 1;
-
-    var s = streak();
-    if (s > state.best) state.best = s;
+    noteReview(grade !== "again");
     save();
     return { up: next.level > before, down: grade === "again" };
   }
+
+  /* Ghi một lượt ôn vào nhật ký ngày. Tách riêng vì bước học lần đầu cũng
+     phải được tính, dù nó không hề đụng tới lịch giãn cách. */
+  function noteReview(correct) {
+    var k = todayKey();
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0 };
+    state.log[k].reviews += 1;
+    if (correct) state.log[k].correct += 1;
+    var s = streak();
+    if (s > state.best) state.best = s;
+  }
+
+  /* =========================================================================
+     HỌC LẦN ĐẦU — vì sao gặp một lần là không đủ
+
+     Một từ mới gặp đúng MỘT lần rồi đẩy sang 3 ngày sau là quá tham. Đường
+     cong quên của Ebbinghaus dốc nhất trong vài giờ đầu; nhớ lại được một
+     lần chưa tạo nổi dấu vết bền. Anki gọi cái này là "learning steps":
+     từ mới phải được truy hồi đúng HAI lần trong cùng buổi thì mới được rời
+     đi. Lần thứ hai cách lần đầu vài thẻ, đủ xa để thật sự phải nhớ lại chứ
+     không phải đọc lại từ trí nhớ ngắn hạn.
+     ========================================================================= */
+  var LEARN_STEPS = 2;    // số lần nhớ đúng cần có trước khi từ mới rời buổi học
+  var LEARN_GAP = 6;      // gặp lại sau chừng này thẻ
+
+  /* Một bước học: ghi nhận đã gặp, nhưng KHÔNG giãn cách. Từ vẫn ở hộp 1 và
+     vẫn đến hạn hôm nay — nó chưa đi đâu cả. */
+  function applyLearningStep(w) {
+    w.reps += 1;
+    w.level = 1;
+    w.interval = 0;
+    w.due = todayKey();
+    w.lastReview = todayKey();
+    noteReview(true);
+    save();
+  }
+
+  /* =========================================================================
+     TỪ LÌ (leech) — 5% số từ ngốn 50% thời gian
+
+     Từ sai từ 4 lần trở lên gần như không bao giờ tự khá lên: nó thiếu một
+     cái móc trong đầu người học chứ không phải thiếu số lần lặp. Cứ để nó
+     quay vòng thì nó ăn hết buổi học. Đánh dấu ra để xử lý riêng.
+     ========================================================================= */
+  var LEECH_LAPSES = 4;
+  function isLeech(w) { return w.lapses >= LEECH_LAPSES; }
 
   function isDue(w) { return w.due <= todayKey(); }
   function dueWords() { return state.words.filter(isDue); }

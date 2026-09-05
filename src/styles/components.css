@@ -361,3 +361,32 @@ body.in-session .main{max-width:100%;padding-top:24px}
 }
 .verdict .ex-vi{margin-top:5px;padding-top:5px;font-size:13px}
 .pill-relearn{background:var(--bad-soft);color:var(--bad)}
+
+/* Vòng tiến độ ngày. Con số "còn 10 từ" nói việc chưa làm; cái vòng nói việc
+   ĐÃ làm. Thấy phần đã hoàn thành thì dễ làm nốt hơn — hiệu ứng goal gradient:
+   càng gần đích người ta càng tăng tốc. */
+.day-ring{position:relative;width:66px;height:66px;flex:none}
+.day-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.day-ring circle{fill:none;stroke-width:4;stroke-linecap:round}
+.ring-bg{stroke:var(--surface-3)}
+.ring-fg{
+  stroke:var(--accent);
+  stroke-dasharray:119.4;          /* 2πr, r = 19 */
+  stroke-dashoffset:119.4;
+  transition:stroke-dashoffset .9s var(--ease);
+}
+.day-ring.is-done .ring-fg{stroke:var(--gold)}
+.day-ring span{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--mono);font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.day-ring.is-done span{color:var(--gold);font-weight:500}
+
+/* Từ lì — sai quá nhiều lần thì cần đổi cách học chứ không phải lặp thêm */
+.leech-note{
+  margin-top:14px;padding:12px 15px;border-radius:var(--r-md);
+  background:var(--bad-soft);border-left:2px solid var(--bad);
+  font-size:13.5px;color:var(--ink-2);line-height:1.55;
+}
+.leech-note b{color:var(--bad);display:block;margin-bottom:3px;font-size:13.5px}
+.pill-leech{background:var(--bad-soft);color:var(--bad)}

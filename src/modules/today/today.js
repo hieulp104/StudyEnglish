@@ -4,6 +4,18 @@
     $("#greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
     $("#today-date").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
+    /* Mục tiêu ngày KHÔNG phải một con số do người dùng bịa ra. Nó chính là
+       khối lượng thật của hôm nay: số lượt đã ôn cộng số từ còn đến hạn.
+       Tự điều chỉnh, luôn đúng, và chạm 100% đúng lúc hết việc. */
+    var doneToday = (state.log[todayKey()] || {}).reviews || 0;
+    var loadToday = doneToday + due.length;
+    var pct = loadToday ? Math.round(doneToday / loadToday * 100) : 100;
+    var C = 119.4;
+    $("#ring-fg").style.strokeDashoffset = C - (C * pct / 100);
+    $("#ring-pct").textContent = pct + "%";
+    $("#day-ring").classList.toggle("is-done", due.length === 0 && doneToday > 0);
+    $("#day-ring").title = doneToday + " lượt đã ôn hôm nay, còn " + due.length + " từ đến hạn";
+
     countTo($("#due-num"), due.length);
     $("#due-num").classList.toggle("has-due", due.length > 0);
     $("#due-cap").textContent = due.length === 0

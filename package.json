@@ -5,6 +5,8 @@
   "description": "Học và ôn từ vựng tiếng Anh bằng lặp lại ngắt quãng",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node scripts/test-srs.mjs",
+    "deck": "node scripts/make-tech-deck.mjs"
   }
 }
