@@ -165,7 +165,14 @@
     answerQuiz(val === target || (target.length > 5 && val === target.replace(/s$/, "")), null);
   });
   $("#q-verdict").addEventListener("click", function (e) {
-    if (e.target.closest('[data-act="speak-answer"]')) speak(session.item.word.ex || session.item.word.word, e.target.closest("button"));
+    var b = e.target.closest("[data-act]");
+    if (!b || !session.item) return;
+    var w = session.item.word;
+    if (b.dataset.act === "speak-word") speak(w.word, b);
+    if (b.dataset.act === "speak-ex") speak(w.ex || w.word, b);
+  });
+  $("#q-speak").addEventListener("click", function () {
+    if (session.item) speak(session.item.word.word, this);
   });
   $("#q-grades").addEventListener("click", function (e) {
     var b = e.target.closest("[data-grade]");

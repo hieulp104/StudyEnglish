@@ -395,3 +395,9 @@ body.in-session .main{max-width:100%;padding-top:24px}
 
 /* nut duoc goi y sau khi quiz cham dung/sai - goi y thoi, khong ep */
 .grade.is-suggested{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* nut nghe tren man hinh cau hoi */
+.q-audio{display:flex;align-items:center;gap:9px;margin-top:12px}
+.q-audio-hint{font-size:12px;color:var(--ink-3)}
+/* hai nut nghe trong phan dap an: mot cho tu, mot cho ca cau */
+.verdict-audio{display:flex;flex-direction:column;gap:6px;flex:none}

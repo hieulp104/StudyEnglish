@@ -343,6 +343,7 @@
     $("#q-grades").hidden = true;
     $("#q-teach-wrap").hidden = true;
     $("#q-dunno").hidden = false;
+    $("#q-audio").hidden = true;
     session.teaching = false;
     session.graded = false;
 
@@ -430,6 +431,9 @@
     if (kind === "mc-vi") {
       $("#q-prompt").textContent = "What does it mean?";
       subject = w.word; sub = w.ipa || "";
+      // Tu dang hien tren man hinh roi, nghe them chi giup nho mat chu gan
+      // voi am thanh - khong he lam lo dap an (dap an la nghia tieng Viet).
+      $("#q-audio").hidden = !speech.supported;
       correctText = w.vi;
       pool = pickDistractors(w, others, "vi").concat([w.vi]);
       $("#q-subject").className = "quiz-subject";
@@ -485,7 +489,10 @@
         (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
-        (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
+        (speech.supported ? '<div class="verdict-audio">' +
+          '<button class="icon-btn speak" data-act="speak-word" title="Nghe tu">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe ca cau">' + ICON.speakEx + "</button>" : "") +
+        "</div>" : "") +
       "</div>";
 
     ["again", "hard", "good", "easy"].forEach(function (g) {
@@ -536,7 +543,10 @@
         (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
-        (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
+        (speech.supported ? '<div class="verdict-audio">' +
+          '<button class="icon-btn speak" data-act="speak-word" title="Nghe tu">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe ca cau">' + ICON.speakEx + "</button>" : "") +
+        "</div>" : "") +
       "</div>";
     $("#q-teach-wrap").hidden = false;
     session.teaching = true;

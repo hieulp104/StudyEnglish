@@ -146,6 +146,12 @@
               <div class="quiz-prompt" id="q-prompt">Choose the meaning</div>
               <div class="quiz-subject" id="q-subject"></div>
               <div class="quiz-sub" id="q-sub"></div>
+              <!-- Chi hien o nhung dang cau hoi ma tu DA nam san tren man hinh.
+                   O cau chon tu hoac dien tu, bat loa la doc dap an cho nghe. -->
+              <div class="q-audio" id="q-audio" hidden>
+                <button type="button" class="icon-btn speak" id="q-speak" aria-label="Nghe tu"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+                <span class="q-audio-hint">nghe lai</span>
+              </div>
               <div class="opts" id="q-opts"></div>
               <form class="type-row" id="q-type-row" hidden autocomplete="off">
                 <input type="text" id="q-input" placeholder="Type the missing word" autocapitalize="off" autocorrect="off" spellcheck="false">
