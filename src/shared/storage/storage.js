@@ -46,6 +46,7 @@
   var API = "/api";
   var saveTimer = null;
   var pendingSave = false;
+  var emptyOnPurpose = false;   // chỉ bật khi người dùng CỐ Ý bấm "Delete every word"
 
   function serverPossible() {
     return location.protocol === "http:" || location.protocol === "https:";
@@ -95,7 +96,10 @@
   }
 
   function pushRemote() {
-    var payload = JSON.stringify({ words: state.words, log: state.log, best: state.best });
+    // Server chặn mọi payload rỗng trừ khi cờ này bật, để một lỗi lập trình
+    // không quét sạch kho được nữa.
+    var payload = JSON.stringify({ words: state.words, log: state.log, best: state.best, allowEmpty: emptyOnPurpose });
+    emptyOnPurpose = false;
     pendingSave = false;
     fetch(API + "/state", {
       method: "PUT",

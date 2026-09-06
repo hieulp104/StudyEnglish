@@ -4,17 +4,21 @@
     $("#greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
     $("#today-date").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-    /* Mục tiêu ngày KHÔNG phải một con số do người dùng bịa ra. Nó chính là
-       khối lượng thật của hôm nay: số lượt đã ôn cộng số từ còn đến hạn.
-       Tự điều chỉnh, luôn đúng, và chạm 100% đúng lúc hết việc. */
-    var doneToday = (state.log[todayKey()] || {}).reviews || 0;
-    var loadToday = doneToday + due.length;
-    var pct = loadToday ? Math.round(doneToday / loadToday * 100) : 100;
+    /* Khối lượng của ngày được chốt một lần rồi giữ nguyên, nên vòng tròn
+       chỉ tiến chứ không bao giờ lùi. Làm thêm ngoài kế hoạch thì vượt 100%,
+       và phần vượt được ghi riêng chứ không làm loãng con số chính. */
+    var day = dayGoal();
+    var goal = day.goal;
+    var doneToday = day.done;
+    var pct = goal ? Math.min(100, Math.round(doneToday / goal * 100)) : 100;
+    var extra = Math.max(0, doneToday - goal);
     var C = 119.4;
     $("#ring-fg").style.strokeDashoffset = C - (C * pct / 100);
     $("#ring-pct").textContent = pct + "%";
     $("#day-ring").classList.toggle("is-done", due.length === 0 && doneToday > 0);
-    $("#day-ring").title = doneToday + " lượt đã ôn hôm nay, còn " + due.length + " từ đến hạn";
+    $("#day-ring").title = goal
+      ? "Kế hoạch hôm nay: " + doneToday + "/" + goal + " từ đã xong" + (extra ? " (+" + extra + " ngoài kế hoạch)" : "")
+      : "Hôm nay không có từ nào đến hạn";
 
     countTo($("#due-num"), due.length);
     $("#due-num").classList.toggle("has-due", due.length > 0);
@@ -32,6 +36,10 @@
     if (fresh)   meta.push('<span class="pill pill-new">' + fresh + " new today</span>");
     if (back)    meta.push('<span class="pill pill-due">' + back + " coming back</span>");
     if (relearn) meta.push('<span class="pill pill-relearn">' + relearn + " relearning</span>");
+    // Nợ từ những ngày trước. Phải nhìn thấy thì mới biết mình đang tụt lại.
+    var late = due.filter(isOverdue).length;
+    if (late) meta.push('<span class="pill pill-late">' + late + " carried over</span>");
+    if (extra) meta.push('<span class="pill pill-extra">+' + extra + " beyond today's plan</span>");
     if (!due.length) {
       var next = state.words.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
       if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " + dueLabel(next) + "</span>");

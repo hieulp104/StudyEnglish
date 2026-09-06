@@ -74,6 +74,7 @@
       "Delete everything",
       function () {
         state.words = []; state.log = {}; state.best = 0;
+        emptyOnPurpose = true;
         save(); $("#dlg-data").close(); toast("Vault is empty — add your first word"); go("vault");
       }
     );
@@ -104,14 +105,14 @@
     var pool = due.length ? due : activeWords();
     if (!pool.length) { toast("Add a word first"); return; }
     if (!due.length) toast("Nothing due — reviewing ahead of schedule");
-    startSession(mode, { pool: pool, limit: 20, dir: $("#dir-pick").value || "en-vi" });
+    startSession(mode, { pool: pool, limit: 20, capNew: true, dir: $("#dir-pick").value || "en-vi" });
   }
   $("#topic-chips").addEventListener("click", function (e) {
     var b = e.target.closest("[data-topic]"); if (!b) return;
     var tag = b.dataset.topic;
     var pool = activeWords().filter(function (w) { return w.tags.indexOf(tag) > -1; });
     var dueIn = pool.filter(isDue);
-    startSession("flash", { pool: dueIn.length ? dueIn : pool, limit: 20 });
+    startSession("flash", { pool: dueIn.length ? dueIn : pool, limit: 20, capNew: true });
   });
 
   // Review setup

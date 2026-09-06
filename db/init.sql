@@ -42,8 +42,10 @@ CREATE INDEX IF NOT EXISTS words_tags_idx ON words USING GIN (tags);
 -- Mỗi ngày học một dòng. Dùng cho streak và biểu đồ số lượt ôn.
 CREATE TABLE IF NOT EXISTS study_log (
   day     TEXT PRIMARY KEY,
-  reviews INTEGER NOT NULL DEFAULT 0,
-  correct INTEGER NOT NULL DEFAULT 0
+  reviews INTEGER NOT NULL DEFAULT 0,   -- tong so luot cham, ke ca hoc lai
+  correct INTEGER NOT NULL DEFAULT 0,
+  goal    INTEGER NOT NULL DEFAULT 0,   -- khoi luong chot luc mo app dau ngay
+  done    INTEGER NOT NULL DEFAULT 0    -- so tu da roi khoi hom nay
 );
 
 -- Vài giá trị lẻ (chuỗi ngày dài nhất...) không đáng dựng bảng riêng.
@@ -63,3 +65,14 @@ SELECT
   count(*) FILTER (WHERE level = 5 AND reps > 0)        AS mastered,
   count(*) FILTER (WHERE hard)                          AS marked_hard
 FROM words;
+
+-- Anh chup tu dong truoc moi lan kho tu nho di. PUT /api/state la ghi de toan
+-- bo, nen mot payload thieu du lieu se xoa sach ma khong bao gi. Giu 10 ban.
+CREATE TABLE IF NOT EXISTS snapshots (
+  id       SERIAL PRIMARY KEY,
+  taken_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reason   TEXT NOT NULL,
+  words    INTEGER NOT NULL,
+  payload  JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS snapshots_taken_idx ON snapshots (taken_at DESC);

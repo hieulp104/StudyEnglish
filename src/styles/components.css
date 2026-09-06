@@ -390,3 +390,5 @@ body.in-session .main{max-width:100%;padding-top:24px}
 }
 .leech-note b{color:var(--bad);display:block;margin-bottom:3px;font-size:13.5px}
 .pill-leech{background:var(--bad-soft);color:var(--bad)}
+.pill-late{background:var(--gold-soft);color:var(--gold)}
+.pill-extra{background:var(--good-soft);color:var(--good)}

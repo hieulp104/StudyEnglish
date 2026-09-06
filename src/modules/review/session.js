@@ -36,11 +36,32 @@
     if (!pool.length) { toast("Nothing to review with those settings"); return; }
 
     var limit = opts.limit || parseInt($("#len-pick").value, 10) || 20;
-    // Due words first (oldest due date leads), then everything else, then shuffle
-    // inside each group so the order is never the same twice.
-    var due = shuffle(pool.filter(isDue)).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
-    var rest = shuffle(pool.filter(function (w) { return !isDue(w); }));
-    var ordered = due.concat(rest).slice(0, limit);
+
+    /* THỨ TỰ ƯU TIÊN — trả nợ trước khi vay thêm
+         1. Quá hạn từ những ngày trước, cũ nhất lên đầu (quên lâu nhất)
+         2. Đến hạn đúng hôm nay
+         3. Từ mới chưa gặp bao giờ
+         4. Chưa tới hạn — chỉ dùng khi học vượt kế hoạch
+       Trộn ngẫu nhiên trong từng nhóm để thứ tự không lặp lại giữa các buổi. */
+    var overdue = pool.filter(function (w) { return w.reps > 0 && isOverdue(w); })
+                      .sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    var dueNow  = shuffle(pool.filter(function (w) { return w.reps > 0 && isDue(w) && !isOverdue(w); }));
+    var fresh   = shuffle(pool.filter(function (w) { return w.reps === 0; }));
+    var ahead   = shuffle(pool.filter(function (w) { return w.reps > 0 && !isDue(w); }));
+
+    // Chỉ siết từ mới ở các nút bấm nhanh trên trang chủ. Nếu người học tự
+    // dựng phiên và chọn hẳn "Never reviewed" thì đó là chủ ý, đừng cản.
+    if (opts.capNew) {
+      var backlog = overdue.length + dueNow.length;
+      if (backlog >= NEW_HOLD_AT) {
+        if (fresh.length) toast("Đang nợ " + backlog + " từ — hoãn từ mới cho tới khi trả bớt");
+        fresh = [];
+      } else {
+        fresh = fresh.slice(0, NEW_PER_SESSION);
+      }
+    }
+
+    var ordered = overdue.concat(dueNow, fresh, ahead).slice(0, limit);
 
     session.active = true;
     session.queue = ordered.map(function (w) { return w.id; });

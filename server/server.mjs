@@ -112,11 +112,11 @@ async function readBody(req, limitBytes = 12 * 1024 * 1024) {
 async function getState() {
   const [words, log, meta] = await Promise.all([
     pool.query(`SELECT ${COLS} FROM words ORDER BY added_at DESC, word ASC`),
-    pool.query("SELECT day, reviews, correct FROM study_log"),
+    pool.query("SELECT day, reviews, correct, goal, done FROM study_log"),
     pool.query("SELECT k, v FROM meta"),
   ]);
   const logObj = {};
-  for (const r of log.rows) logObj[r.day] = { reviews: r.reviews, correct: r.correct };
+  for (const r of log.rows) logObj[r.day] = { reviews: r.reviews, correct: r.correct, goal: r.goal, done: r.done };
   const metaObj = Object.fromEntries(meta.rows.map((r) => [r.k, r.v]));
   return {
     words: words.rows.map(rowToWord),
@@ -135,6 +135,28 @@ async function putState(body) {
   const words = Array.isArray(body?.words) ? body.words.filter((w) => w && w.id && w.word) : [];
   const log = body?.log && typeof body.log === "object" ? body.log : {};
 
+  const before = (await pool.query("SELECT count(*)::int AS n FROM words")).rows[0].n;
+
+  /* CHAN XOA SACH DO NHAM
+     Endpoint nay ghi de toan bo, nen mot payload thieu mang words se quet
+     sach kho ma khong hoi han gi. Dung chuyen do da xay ra. Muon xoa het thi
+     phai noi thang bang allowEmpty, khong duoc vo tinh. */
+  if (!words.length && before > 0 && body?.allowEmpty !== true) {
+    const err = new Error(
+      "Tu choi: yeu cau nay se xoa ca " + before + " tu. Neu that su muon xoa het, gui kem \"allowEmpty\": true."
+    );
+    err.status = 409;
+    throw err;
+  }
+
+  /* Chup anh truoc khi kho nho di. Re, va la thu duy nhat cuu duoc khi hong. */
+  if (before && words.length < before) {
+    const snap = await getState();
+    await pool.query("INSERT INTO snapshots (reason, words, payload) VALUES ($1,$2,$3)",
+      ["truoc khi giam " + before + " -> " + words.length, before, JSON.stringify(snap)]);
+    await pool.query("DELETE FROM snapshots WHERE id NOT IN (SELECT id FROM snapshots ORDER BY taken_at DESC LIMIT 10)");
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -151,9 +173,14 @@ async function putState(body) {
 
     for (const d of days) {
       await client.query(
-        `INSERT INTO study_log (day, reviews, correct) VALUES ($1,$2,$3)
-         ON CONFLICT (day) DO UPDATE SET reviews=EXCLUDED.reviews, correct=EXCLUDED.correct`,
-        [d, Math.max(0, Math.round(Number(log[d]?.reviews) || 0)), Math.max(0, Math.round(Number(log[d]?.correct) || 0))]
+        `INSERT INTO study_log (day, reviews, correct, goal, done) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (day) DO UPDATE SET reviews=EXCLUDED.reviews, correct=EXCLUDED.correct,
+           goal=EXCLUDED.goal, done=EXCLUDED.done`,
+        [d,
+         Math.max(0, Math.round(Number(log[d]?.reviews) || 0)),
+         Math.max(0, Math.round(Number(log[d]?.correct) || 0)),
+         Math.max(0, Math.round(Number(log[d]?.goal) || 0)),
+         Math.max(0, Math.round(Number(log[d]?.done) || 0))]
       );
     }
 
@@ -198,6 +225,18 @@ const server = createServer(async (req, res) => {
     if (path === "/api/health") {
       const r = await pool.query("SELECT count(*)::int AS n FROM words");
       return json(res, 200, { ok: true, words: r.rows[0].n, time: new Date().toISOString() });
+    }
+
+    if (path === "/api/snapshots" && req.method === "GET") {
+      const r = await pool.query("SELECT id, taken_at, reason, words FROM snapshots ORDER BY taken_at DESC");
+      return json(res, 200, r.rows);
+    }
+    const snapRestore = path.match(/^\/api\/snapshots\/(\d+)\/restore$/);
+    if (snapRestore && req.method === "POST") {
+      const r = await pool.query("SELECT payload FROM snapshots WHERE id=$1", [snapRestore[1]]);
+      if (!r.rowCount) return json(res, 404, { error: "Khong co ban chup id " + snapRestore[1] });
+      const out = await putState(Object.assign({}, r.rows[0].payload, { allowEmpty: true }));
+      return json(res, 200, Object.assign({ ok: true, restored: snapRestore[1] }, out));
     }
 
     if (path === "/api/state") {
@@ -261,7 +300,7 @@ const server = createServer(async (req, res) => {
     res.end("404");
   } catch (e) {
     console.error(req.method, path, "→", e.message);
-    json(res, 500, { error: e.message });
+    json(res, e.status || 500, { error: e.message });
   }
 });
 

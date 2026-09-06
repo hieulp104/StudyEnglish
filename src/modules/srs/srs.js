@@ -78,6 +78,13 @@
     if (!w.retired && w.easyStreak >= EASY_TO_RETIRE) { w.retired = true; justRetired = true; }
 
     noteReview(grade !== "again");
+
+    /* Một từ được tính là XONG khi nó rời khỏi hôm nay — tức trả lời đúng và
+       hạn mới đã sang ngày khác. Bấm Again hay đang ở bước học lần đầu thì
+       chưa tính, vì từ vẫn còn nằm đó chờ. Con số này chỉ tăng, không bao giờ
+       giảm, nên vòng tiến độ không bao giờ tụt ngược. */
+    if (grade !== "again" && w.due > todayKey()) state.log[todayKey()].done += 1;
+
     save();
     return { up: next.level > before, down: grade === "again", retired: justRetired };
   }
@@ -86,7 +93,7 @@
      phải được tính, dù nó không hề đụng tới lịch giãn cách. */
   function noteReview(correct) {
     var k = todayKey();
-    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0 };
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0 };
     state.log[k].reviews += 1;
     if (correct) state.log[k].correct += 1;
     var s = streak();
@@ -133,9 +140,36 @@
      hẳn chỉ là chốt lại điều đã đúng trên thực tế. */
   var EASY_TO_RETIRE = 3;
 
+  /* Trần từ mới. Ôn tập là nợ đã vay, từ mới là vay thêm. Ngày nào nợ còn dày
+     thì không vay nữa — đây là cơ chế chống vỡ trận quan trọng nhất của mọi
+     hệ lặp ngắt quãng, và là lý do phần lớn người bỏ Anki sau hai tuần. */
+  var NEW_PER_SESSION = 9;
+  var NEW_HOLD_AT = 30;
+
   /* Từ đã rút thì không bao giờ đến hạn nữa. Chặn ngay tại đây là chặn được
      mọi đường: trang chủ, phiên ôn, bộ lọc, biểu đồ dự báo. */
   function isDue(w) { return !w.retired && w.due <= todayKey(); }
+  function isOverdue(w) { return !w.retired && w.due < todayKey(); }
+
+  /* =========================================================================
+     MỤC TIÊU NGÀY — chốt một lần, không đổi
+
+     Trước đây mẫu số là "đã ôn + còn đến hạn". Bấm Again làm vế sau tăng lên,
+     nên càng làm việc thì phần trăm càng tụt. Đó là kiểu phản hồi khiến người
+     ta bỏ cuộc: nỗ lực bị trừng phạt.
+
+     Giờ khối lượng của ngày được CHỐT ngay lần đầu mở app trong ngày, rồi
+     không đổi nữa dù sau đó có bao nhiêu từ rơi lại. Vòng tròn chỉ đi tới.
+     ========================================================================= */
+  function dayGoal() {
+    var k = todayKey();
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0 };
+    var e = state.log[k];
+    if (e.goal === undefined) e.goal = 0;
+    if (e.done === undefined) e.done = 0;
+    if (!e.goal && !e.reviews) e.goal = dueWords().length;   // chốt lúc chưa làm gì
+    return e;
+  }
   function activeWords() { return state.words.filter(function (w) { return !w.retired; }); }
   function retiredWords() { return state.words.filter(function (w) { return w.retired; }); }
   function dueWords() { return state.words.filter(isDue); }
