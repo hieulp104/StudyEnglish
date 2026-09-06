@@ -340,7 +340,15 @@
   /* ---------- quiz ---------- */
   function showQuiz(w) {
     $("#q-verdict").innerHTML = "";
-    $("#q-next-wrap").hidden = true;
+    $("#q-grades").hidden = true;
+    $("#q-teach-wrap").hidden = true;
+    $("#q-dunno").hidden = false;
+    session.teaching = false;
+    session.graded = false;
+
+    // Chua gap bao gio -> day, dung do.
+    if (w.reps === 0 && session.learning[w.id] === undefined) return showTeachCard(w);
+
     $("#q-opts").innerHTML = "";
     $("#q-type-row").hidden = true;
     $("#q-input").value = "";
@@ -449,6 +457,10 @@
     return samePos.concat(rest).slice(0, 3).map(function (x) { return x[field]; });
   }
 
+  /* Tra loi xong KHONG cham diem ngay. May chi biet dung hay sai, con ban moi
+     biet minh nho chac hay vua doan mo. Hien dap an roi de ban tu cham bang
+     dung bon nut cua flashcard - nho vay quiz va flashcard nuoi chung mot
+     thuat toan, va mot cau doan trung khong con day tu di ca tuan. */
   function answerQuiz(correct, chosenEl) {
     if (session.answered) return;
     session.answered = true;
@@ -461,33 +473,87 @@
     if (!correct && chosenEl) chosenEl.classList.add("wrong");
     $("#q-input").disabled = true;
     $("#q-check").disabled = true;
+    $("#q-dunno").hidden = true;
 
-    var before = w.level;
-    var res = recordAnswer(w, correct ? "good" : "again");
-    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
-    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
-    else if (res.up) floatBadge("Box " + before + " → " + w.level);
-    else if (res.down) floatBadge("Back to box 1", true);
-    session.pos++;
-
-    var nextIn = correct ? "Back in " + fmtInterval(w.interval) : "Back later in this session";
     $("#q-verdict").innerHTML =
       '<div class="verdict ' + (correct ? "ok" : "no") + '">' +
         '<span class="vi-mark">' + (correct
           ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'
           : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>') + "</span>" +
-        "<div style='flex:1'><b>" + (correct ? "Correct — " + nextIn : "Not quite — the answer is " + esc(session.correctText || w.word)) + "</b>" +
-        "<p>" + esc(w.word) + (w.ipa ? " " + esc(w.ipa) + " " : " ") + "· " + esc(w.vi) + "</p>" +
+        "<div style='flex:1'><b>" + (correct ? "Correct" : "The answer is " + esc(session.correctText || w.word)) + "</b>" +
+        "<p>" + esc(w.word) + (w.ipa ? " " + esc(w.ipa) + " " : " ") + "&middot; " + esc(w.vi) + "</p>" +
         (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
         (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
       "</div>";
 
-    saveSessionState();
-    $("#q-next-wrap").hidden = false;
-    $("#q-next").focus();
+    ["again", "hard", "good", "easy"].forEach(function (g) {
+      $("#qg-" + g + "-t").textContent = g === "again" ? "later today" : fmtInterval(schedulePreview(w, g).interval);
+    });
+    // Goi y nut hop ly nhat, nhung quyet dinh van la cua nguoi hoc.
+    $$("#q-grades .grade").forEach(function (b) {
+      b.classList.toggle("is-suggested", b.dataset.grade === (correct ? "good" : "again"));
+    });
+    $("#q-grades").hidden = false;
     renderChrome();
+  }
+
+  function gradeQuiz(grade) {
+    if (!session.answered || session.graded) return;
+    session.graded = true;
+    var w = session.item.word;
+    var before = w.level;
+    var res = recordAnswer(w, grade);
+    if (res.learning) floatBadge("Nho lan " + res.step + "/" + res.of + " - gap lai ngay trong buoi nay");
+    else if (res.retired) floatBadge("Da thuoc - rut khoi vong on");
+    else if (res.up) floatBadge("Box " + before + " -> " + w.level);
+    else if (res.down) floatBadge("Back to box 1", true);
+    session.pos++;
+    saveSessionState();
+    renderChrome();
+    setTimeout(nextItem, 130);
+  }
+
+  /* DAY TRUOC, DO SAU.
+     Nem mot tu chua gap bao gio vao cau trac nghiem thi nguoi hoc chi co nuoc
+     doan. Doan trung thi tu leo hop oan, doan truot thi bi danh dau la kho -
+     ca hai deu lam hong du lieu va lam nan. Tu moi duoc xem tron ven mot lan
+     da, roi moi quay lai duoi dang cau hoi o cuoi buoi. */
+  function showTeachCard(w) {
+    $("#q-prompt").textContent = "New word - read it first";
+    $("#q-subject").className = "quiz-subject";
+    $("#q-subject").textContent = w.word;
+    $("#q-sub").textContent = [w.ipa, w.pos].filter(Boolean).join("  \u00b7  ");
+    $("#q-opts").innerHTML = "";
+    $("#q-type-row").hidden = true;
+    $("#q-dunno").hidden = true;
+    $("#q-grades").hidden = true;
+    $("#q-verdict").innerHTML =
+      '<div class="verdict ok" style="background:var(--surface-2)">' +
+        "<div style='flex:1'><b style='color:var(--ink)'>" + esc(w.vi) + "</b>" +
+        (w.en ? "<p>" + esc(w.en) + "</p>" : "") +
+        (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
+          (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
+        "</div>" +
+        (speech.supported ? '<button class="icon-btn speak" data-act="speak-answer" aria-label="Pronounce">' + ICON.speak + "</button>" : "") +
+      "</div>";
+    $("#q-teach-wrap").hidden = false;
+    session.teaching = true;
+    if (speech.supported) setTimeout(function () { speak(w.word, null); }, 260);
+  }
+
+  function finishTeach() {
+    if (!session.teaching || session.graded) return;
+    session.graded = true;
+    session.teaching = false;
+    var w = session.item.word;
+    var res = recordAnswer(w, "good");
+    if (res.learning) floatBadge("Da xem - se hoi lai o cuoi buoi");
+    session.pos++;
+    saveSessionState();
+    renderChrome();
+    setTimeout(nextItem, 130);
   }
 
   function finishSession() {

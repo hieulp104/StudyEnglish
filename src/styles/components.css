@@ -392,3 +392,6 @@ body.in-session .main{max-width:100%;padding-top:24px}
 .pill-leech{background:var(--bad-soft);color:var(--bad)}
 .pill-late{background:var(--gold-soft);color:var(--gold)}
 .pill-extra{background:var(--good-soft);color:var(--good)}
+
+/* nut duoc goi y sau khi quiz cham dung/sai - goi y thoi, khong ep */
+.grade.is-suggested{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}

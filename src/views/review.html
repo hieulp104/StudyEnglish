@@ -151,11 +151,25 @@
                 <input type="text" id="q-input" placeholder="Type the missing word" autocapitalize="off" autocorrect="off" spellcheck="false">
                 <button class="btn btn-primary" type="submit" id="q-check">Check</button>
               </form>
+              <button class="btn btn-ghost" id="q-dunno" style="margin-top:14px;width:100%">I don&#39;t know &mdash; show me</button>
               <div id="q-verdict"></div>
             </div>
-            <div id="q-next-wrap" hidden style="margin-top:16px">
-              <button class="btn btn-primary btn-lg" id="q-next" style="width:100%">Next</button>
-              <p class="hint-row"><span class="kbd">Enter</span> to continue</p>
+
+            <!-- Tu moi chua gap bao gio thi phai duoc DAY truoc, khong dem ra do. -->
+            <div id="q-teach-wrap" hidden style="margin-top:16px">
+              <button class="btn btn-primary btn-lg" id="q-teach-ok" style="width:100%">Got it &mdash; quiz me later</button>
+              <p class="hint-row"><span class="kbd">Space</span> to continue</p>
+            </div>
+
+            <!-- Tra loi xong van tu cham bang dung bon nut nhu flashcard. -->
+            <div id="q-grades" hidden style="margin-top:16px">
+              <div class="grade-row">
+                <button class="grade g-again" data-grade="again"><b>Again</b><span id="qg-again-t">later today</span></button>
+                <button class="grade g-hard" data-grade="hard"><b>Hard</b><span id="qg-hard-t">1d</span></button>
+                <button class="grade g-good" data-grade="good"><b>Good</b><span id="qg-good-t">3d</span></button>
+                <button class="grade g-easy" data-grade="easy"><b>Easy</b><span id="qg-easy-t">4d</span></button>
+              </div>
+              <p class="hint-row"><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> <span class="kbd">4</span> to rate</p>
             </div>
           </div>
 

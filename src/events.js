@@ -167,9 +167,15 @@
   $("#q-verdict").addEventListener("click", function (e) {
     if (e.target.closest('[data-act="speak-answer"]')) speak(session.item.word.ex || session.item.word.word, e.target.closest("button"));
   });
-  $("#q-next").addEventListener("click", function () {
-    $("#q-input").disabled = false; $("#q-check").disabled = false;
-    nextItem();
+  $("#q-grades").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-grade]");
+    if (b) { ripple(b, e); gradeQuiz(b.dataset.grade); }
+  });
+  $("#q-teach-ok").addEventListener("click", finishTeach);
+  // Khong bat ai phai doan bua. Bam nut nay la thu that, va app ghi dung nhu the.
+  $("#q-dunno").addEventListener("click", function () {
+    if (session.answered) return;
+    answerQuiz(false, null);
   });
 
   // Vault interactions
@@ -224,7 +230,11 @@
         speak(session.item.word.word, $("#fc-speak"));
       }
     } else if (session.item) {
-      if (session.answered && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("#q-next").click(); }
+      if (session.teaching && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finishTeach(); }
+      else if (session.answered && !typing && ["1", "2", "3", "4"].indexOf(e.key) > -1) {
+        e.preventDefault();
+        gradeQuiz(["again", "hard", "good", "easy"][parseInt(e.key, 10) - 1]);
+      }
       else if (!session.answered && !typing && ["1", "2", "3", "4"].indexOf(e.key) > -1) {
         var opts = $$("#q-opts .opt");
         var b = opts[parseInt(e.key, 10) - 1];
