@@ -7,6 +7,9 @@
     $("#err-import").textContent = "";
     $("#copy-note").textContent = state.words.length + " words · " + Object.keys(state.log).length + " study days · " +
       (storageOK ? "saved in this browser" : "NOT saved — this copy is all you have");
+    var ret = retiredWords().length;
+    $("#purge-retired").hidden = !ret;
+    $("#purge-retired").textContent = "Delete " + ret + " retired";
     $("#dlg-data").showModal();
   }
   function doImport(replace) {

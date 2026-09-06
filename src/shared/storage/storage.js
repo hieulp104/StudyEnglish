@@ -181,6 +181,8 @@
       due: w.due || todayKey(),
       reps: w.reps || 0,
       lapses: w.lapses || 0,
+      easyStreak: w.easyStreak || 0,
+      retired: !!w.retired,
       fav: !!w.fav,
       hard: !!w.hard,
       addedAt: w.addedAt || todayKey(),

@@ -12,7 +12,7 @@
   }
   function scopePool() {
     var scope = $("#scope-pick").value, tag = $("#tag-pick").value;
-    var pool = state.words.filter(function (w) {
+    var pool = activeWords().filter(function (w) {
       if (tag && w.tags.indexOf(tag) < 0) return false;
       if (scope === "due") return isDue(w);
       if (scope === "new") return w.reps === 0;
@@ -170,7 +170,7 @@
       session.settledIds[w.id] = true;
       session.settled++;
     }
-    return { learning: false, up: res.up, down: res.down };
+    return { learning: false, up: res.up, down: res.down, retired: res.retired };
   }
 
   /* --- Giữ phiên ôn qua F5 ------------------------------------------------
@@ -307,6 +307,7 @@
     var before = w.level;
     var res = recordAnswer(w, grade);
     if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
+    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
     else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
     else if (res.down) floatBadge("Back to box 1", true);
     session.pos++;
@@ -443,6 +444,7 @@
     var before = w.level;
     var res = recordAnswer(w, correct ? "good" : "again");
     if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
+    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
     else if (res.up) floatBadge("Box " + before + " → " + w.level);
     else if (res.down) floatBadge("Back to box 1", true);
     session.pos++;

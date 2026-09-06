@@ -5,6 +5,10 @@
       if (q && (w.word + " " + w.vi + " " + w.en + " " + w.ex + " " + w.note).toLowerCase().indexOf(q) < 0) return false;
       if (tag && w.tags.indexOf(tag) < 0) return false;
       if (pos && w.pos !== pos) return false;
+      // Từ đã rút không nằm trong danh sách thường — phải chọn đúng bộ lọc
+      // "Retired" mới thấy, nếu không chúng sẽ làm nhiễu mọi con số.
+      if (flag === "retired") { if (!w.retired) return false; }
+      else if (w.retired) return false;
       if (flag === "due" && !isDue(w)) return false;
       if (flag === "fav" && !w.fav) return false;
       if (flag === "hard" && !w.hard) return false;
@@ -27,7 +31,7 @@
     var rows = filteredWords();
     $("#vault-title").textContent = state.words.length ? "Your words" : "Nothing here yet";
     $("#vault-sub").textContent = rows.length === state.words.length
-      ? state.words.length + " words · " + allTags().length + " topics"
+      ? activeWords().length + " words · " + allTags().length + " topics" + (retiredWords().length ? "  ·  " + retiredWords().length + " retired" : "")
       : rows.length + " of " + state.words.length + " words";
 
     if (!state.words.length) {

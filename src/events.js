@@ -79,6 +79,21 @@
     );
   });
 
+  // Từ đã rút vẫn nằm trong kho, chỉ là không bao giờ hiện ra ôn nữa. Xoá hẳn
+  // là việc một chiều nên phải do người dùng bấm, không tự động.
+  $("#purge-retired").addEventListener("click", function () {
+    var n = retiredWords().length;
+    confirmThen(
+      "Delete " + n + " retired words?",
+      "These are words you rated Easy three times in a row. They are already out of your reviews — deleting removes them from the vault for good.",
+      "Delete " + n,
+      function () {
+        state.words = activeWords();
+        save(); $("#dlg-data").close(); toast(n + " retired words deleted"); go("vault");
+      }
+    );
+  });
+
   // Today shortcuts
   $("#resume-session").addEventListener("click", resumeSession);
   $("#start-flash").addEventListener("click", function () { quickStart("flash"); });
@@ -86,7 +101,7 @@
   $("#start-listen").addEventListener("click", function () { quickStart("listen"); });
   function quickStart(mode) {
     var due = dueWords();
-    var pool = due.length ? due : state.words;
+    var pool = due.length ? due : activeWords();
     if (!pool.length) { toast("Add a word first"); return; }
     if (!due.length) toast("Nothing due — reviewing ahead of schedule");
     startSession(mode, { pool: pool, limit: 20, dir: $("#dir-pick").value || "en-vi" });
@@ -94,7 +109,7 @@
   $("#topic-chips").addEventListener("click", function (e) {
     var b = e.target.closest("[data-topic]"); if (!b) return;
     var tag = b.dataset.topic;
-    var pool = state.words.filter(function (w) { return w.tags.indexOf(tag) > -1; });
+    var pool = activeWords().filter(function (w) { return w.tags.indexOf(tag) > -1; });
     var dueIn = pool.filter(isDue);
     startSession("flash", { pool: dueIn.length ? dueIn : pool, limit: 20 });
   });

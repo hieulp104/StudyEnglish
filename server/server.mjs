@@ -25,7 +25,8 @@ const pool = new pg.Pool({
 /* ---------------------------------------------------------------- helpers */
 
 const COLS = `id, word, ipa, pos, en, vi, ex, ex_vi, note, tags, level, ease,
-              interval_days, due, reps, lapses, fav, hard, added_at, last_review`;
+              interval_days, due, reps, lapses, easy_streak, retired, fav, hard,
+              added_at, last_review`;
 
 /** Hàng trong DB → đúng hình dạng object mà frontend đang dùng. */
 function rowToWord(r) {
@@ -35,6 +36,7 @@ function rowToWord(r) {
     tags: r.tags || [],
     level: r.level, ease: Number(r.ease), interval: r.interval_days,
     due: r.due, reps: r.reps, lapses: r.lapses,
+    easyStreak: r.easy_streak, retired: r.retired,
     fav: r.fav, hard: r.hard,
     addedAt: r.added_at, lastReview: r.last_review,
   };
@@ -53,6 +55,8 @@ function wordToParams(w) {
     w.due || today(),
     Math.max(0, Math.round(Number(w.reps) || 0)),
     Math.max(0, Math.round(Number(w.lapses) || 0)),
+    Math.max(0, Math.round(Number(w.easyStreak) || 0)),
+    !!w.retired,
     !!w.fav, !!w.hard,
     w.addedAt || today(),
     w.lastReview || null,
@@ -71,12 +75,13 @@ function today() {
 
 const INSERT = `
   INSERT INTO words (${COLS})
-  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
   ON CONFLICT (id) DO UPDATE SET
     word=EXCLUDED.word, ipa=EXCLUDED.ipa, pos=EXCLUDED.pos, en=EXCLUDED.en,
     vi=EXCLUDED.vi, ex=EXCLUDED.ex, ex_vi=EXCLUDED.ex_vi, note=EXCLUDED.note, tags=EXCLUDED.tags,
     level=EXCLUDED.level, ease=EXCLUDED.ease, interval_days=EXCLUDED.interval_days,
     due=EXCLUDED.due, reps=EXCLUDED.reps, lapses=EXCLUDED.lapses,
+    easy_streak=EXCLUDED.easy_streak, retired=EXCLUDED.retired,
     fav=EXCLUDED.fav, hard=EXCLUDED.hard, added_at=EXCLUDED.added_at,
     last_review=EXCLUDED.last_review, updated_at=now()`;
 

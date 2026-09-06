@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS words (
   interval_days INTEGER NOT NULL DEFAULT 0,
   due           TEXT    NOT NULL,
   reps          INTEGER NOT NULL DEFAULT 0,
+  easy_streak   INTEGER NOT NULL DEFAULT 0,   -- so lan bam Easy lien tiep
+  retired       BOOLEAN NOT NULL DEFAULT FALSE, -- da thuoc, rut khoi vong on
   lapses        INTEGER NOT NULL DEFAULT 0,
 
   fav           BOOLEAN NOT NULL DEFAULT FALSE,

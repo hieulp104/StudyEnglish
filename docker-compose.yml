@@ -45,7 +45,13 @@ services:
       - ./:/app/site
     # Build giao diện từ src/ rồi mới phục vụ. Chạy mỗi lần khởi động nên
     # HTML luôn khớp với mã nguồn, không bao giờ lệch phiên bản.
-    command: sh -c "node /app/site/build.mjs || echo '! build that bai, phuc vu ban HTML dang co'; node server.mjs"
+    #
+    # Chạy server.mjs TỪ THƯ MỤC ĐƯỢC GẮN VÀO chứ không phải bản nằm trong
+    # image. Nếu chạy bản trong image thì sửa server.mjs xong `restart` sẽ
+    # không có tác dụng gì — phải `up --build`, và đó là cái bẫy rất dễ mất
+    # cả buổi để tìm ra. node_modules vẫn nằm ở /app nên `import pg` phía
+    # trong /app/site/server/ vẫn phân giải được nhờ Node tìm ngược lên.
+    command: sh -c "node /app/site/build.mjs || echo '! build that bai, phuc vu ban HTML dang co'; node /app/site/server/server.mjs"
     depends_on:
       db:
         condition: service_healthy

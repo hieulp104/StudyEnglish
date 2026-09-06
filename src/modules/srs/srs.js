@@ -68,9 +68,18 @@
     if (grade === "again") { w.lapses += 1; w.hard = true; }
     if (grade === "easy" && w.hard && w.level >= 3) w.hard = false;
 
+    /* Ba lần Easy LIÊN TIẾP thì coi như đã thuộc và rút từ khỏi vòng ôn.
+       Chuỗi phải liên tiếp: chỉ cần một lần Hard hay Again là đếm lại từ đầu,
+       vì "nhớ ngay không cần nghĩ" ba lần liền mới là bằng chứng đã thuộc,
+       còn nhớ được lúc được lúc không thì chưa. */
+    if (grade === "easy") w.easyStreak = (w.easyStreak || 0) + 1;
+    else w.easyStreak = 0;
+    var justRetired = false;
+    if (!w.retired && w.easyStreak >= EASY_TO_RETIRE) { w.retired = true; justRetired = true; }
+
     noteReview(grade !== "again");
     save();
-    return { up: next.level > before, down: grade === "again" };
+    return { up: next.level > before, down: grade === "again", retired: justRetired };
   }
 
   /* Ghi một lượt ôn vào nhật ký ngày. Tách riêng vì bước học lần đầu cũng
@@ -119,7 +128,16 @@
   var LEECH_LAPSES = 4;
   function isLeech(w) { return w.lapses >= LEECH_LAPSES; }
 
-  function isDue(w) { return w.due <= todayKey(); }
+  /* Số lần bấm Easy liên tiếp thì từ được rút khỏi vòng ôn. Sau 3 lần Easy
+     từ đã ở hộp 4 với giãn cách 25 ngày, tức gần như đã biến mất rồi — rút
+     hẳn chỉ là chốt lại điều đã đúng trên thực tế. */
+  var EASY_TO_RETIRE = 3;
+
+  /* Từ đã rút thì không bao giờ đến hạn nữa. Chặn ngay tại đây là chặn được
+     mọi đường: trang chủ, phiên ôn, bộ lọc, biểu đồ dự báo. */
+  function isDue(w) { return !w.retired && w.due <= todayKey(); }
+  function activeWords() { return state.words.filter(function (w) { return !w.retired; }); }
+  function retiredWords() { return state.words.filter(function (w) { return w.retired; }); }
   function dueWords() { return state.words.filter(isDue); }
 
   function fmtInterval(days) {
@@ -131,6 +149,7 @@
     return Math.round(days / 365) + "y";
   }
   function dueLabel(w) {
+    if (w.retired) return "retired";
     var diff = daysBetween(w.due, todayKey());
     if (w.reps === 0) return "new";
     if (diff <= 0) return "due now";

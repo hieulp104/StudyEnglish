@@ -11,16 +11,17 @@
     else $("#p-acc").textContent = "—";
 
     // Leitner distribution
-    var buckets = [{ k: "Never reviewed", n: state.words.filter(function (w) { return w.reps === 0; }).length, gold: false }];
+    var buckets = [{ k: "Never reviewed", n: activeWords().filter(function (w) { return w.reps === 0; }).length, gold: false }];
     for (var i = 1; i <= 5; i++) {
       (function (lv) {
         buckets.push({
           k: "Box " + lv + " · " + fmtInterval(BOX[lv]),
-          n: state.words.filter(function (w) { return w.reps > 0 && w.level === lv; }).length,
+          n: activeWords().filter(function (w) { return w.reps > 0 && w.level === lv; }).length,
           gold: lv === 5
         });
       })(i);
     }
+    buckets.push({ k: "Retired · đã thuộc", n: retiredWords().length, gold: true });
     var max = Math.max(1, Math.max.apply(null, buckets.map(function (b) { return b.n; })));
     $("#box-chart").innerHTML = buckets.map(function (b) {
       return '<div class="bar-line"><div class="lbl">' + esc(b.k) + '</div>' +
