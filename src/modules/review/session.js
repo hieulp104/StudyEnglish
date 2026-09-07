@@ -344,6 +344,10 @@
     $("#q-teach-wrap").hidden = true;
     $("#q-dunno").hidden = false;
     $("#q-audio").hidden = true;
+    // answerQuiz() tat o nhap de khong sua dap an sau khi da cham. Phai bat lai
+    // o day, dau moi cau hoi - neu khong thi tu thu hai tro di go khong duoc.
+    $("#q-input").disabled = false;
+    $("#q-check").disabled = false;
     session.teaching = false;
     session.graded = false;
 
