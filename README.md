@@ -31,7 +31,7 @@ Hướng dẫn sử dụng đầy đủ: **http://localhost:3100/huong-dan**
 | `docker compose logs -f app` | Xem log |
 | `docker compose down -v` | Tắt và **xoá sạch dữ liệu** |
 
-> Cổng lệch mặc định để không đụng dự án khác: **Postgres 5434**, **app 3100**.
+> Cổng lệch mặc định để không đụng dự án khác: **Postgres 5436**, **app 3100**.
 > Đổi trong `docker-compose.yml` nếu máy bạn đã dùng cổng đó.
 
 ## Sửa code

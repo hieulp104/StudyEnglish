@@ -2,7 +2,7 @@
 # Rồi mở http://localhost:3100
 #
 # Cổng lệch mặc định để không đụng các dự án khác đang chạy trên máy:
-#   Postgres 5434  (5432 là aichatbot_postgres, 5433 là tamnest-postgres)
+#   Postgres 5436  (5432 aichatbot, 5433 tamnest, 5434–5435 eduquiz)
 #   App      3100  (3000 để dành cho Tâm Nest)
 
 services:
@@ -16,7 +16,7 @@ services:
       # Postgres cần locale này để so sánh chuỗi tiếng Việt cho đúng
       LANG: C.UTF-8
     ports:
-      - "5434:5432"
+      - "5436:5432"
     volumes:
       - recall-db-data:/var/lib/postgresql/data
       # init.sql chỉ chạy MỘT LẦN, lúc volume còn trống. Sửa lược đồ sau này
