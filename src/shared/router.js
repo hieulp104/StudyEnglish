@@ -15,6 +15,7 @@
     if (view === "vault") renderVault(true);
     if (view === "stats") renderStats();
     if (view === "review") renderSetup();
+    if (view === "sounds") renderSounds();
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 

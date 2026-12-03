@@ -107,6 +107,24 @@
   </div>
 </dialog>
 
+<!-- ==================== tách phiên âm ==================== -->
+<dialog id="dlg-ipa" style="width:min(560px,calc(100vw - 28px))">
+  <div class="dlg-head">
+    <div>
+      <h2 id="ipa-title" class="ipa-title"></h2>
+      <div class="sub" id="ipa-word"></div>
+    </div>
+    <button type="button" class="icon-btn speak" id="ipa-say" aria-label="Hear the whole word">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body"><div class="ipa-list" id="ipa-list"></div></div>
+  <div class="dlg-foot">
+    <button type="button" class="btn btn-ghost spacer" id="ipa-chart">Open the full chart</button>
+    <button type="button" class="btn" data-close>Close</button>
+  </div>
+</dialog>
+
 <!-- ==================== confirm ==================== -->
 <dialog id="dlg-confirm" style="width:min(420px,calc(100vw - 28px))">
   <div class="dlg-head"><h2 id="confirm-title">Are you sure?</h2></div>

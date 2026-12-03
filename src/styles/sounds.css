@@ -1,0 +1,89 @@
+/* ============================================================
+   SOUNDS — bảng 44 âm IPA và hộp thoại tách phiên âm.
+   Ba nhóm phân biệt bằng một vạch màu trên đầu ô, cùng quy ước
+   với bảng giấy: nguyên âm đơn / nguyên âm đôi / phụ âm.
+   ============================================================ */
+:root{
+  /* IBM Plex thiếu vài ký tự IPA (ɝ ɚ ʊ…). Liệt kê trước những font chắc
+     chắn đủ bộ để các ký hiệu không bị trộn hai kiểu chữ trong một từ. */
+  --ipa-font:"Charis SIL","Doulos SIL","Segoe UI","Noto Sans","Lucida Sans Unicode",var(--sans);
+}
+
+.snd-panel{margin-bottom:18px}
+.snd-count{font-family:var(--mono);font-weight:500;color:var(--accent);margin-left:6px;letter-spacing:0}
+.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px}
+
+.snd{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:16px 10px 13px;border-radius:var(--r-md);text-align:center;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-top:3px solid var(--snd-c,var(--line-strong));
+  transition:transform .22s var(--spring),border-color .18s ease,background-color .18s ease,box-shadow .18s ease;
+  animation:riseInSm .42s var(--ease) backwards;animation-delay:calc(var(--i,0) * 18ms);
+}
+.snd:hover{transform:translateY(-2px);background:var(--surface-2);box-shadow:var(--shadow-sm)}
+.snd:active{transform:translateY(0) scale(.97)}
+.snd:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.snd.is-speaking{background:var(--snd-soft,var(--accent-soft));border-color:var(--snd-c)}
+
+.snd-mono{--snd-c:var(--accent);--snd-soft:var(--accent-soft)}
+.snd-di{--snd-c:var(--gold);--snd-soft:var(--gold-soft)}
+.snd-cons{--snd-c:var(--ink-3);--snd-soft:var(--surface-3)}
+.snd-us{--snd-c:var(--bad);--snd-soft:var(--bad-soft)}
+
+.snd-n{position:absolute;top:6px;left:8px;font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.snd-sym{font-family:var(--ipa-font);font-size:32px;font-weight:600;line-height:1.15;color:var(--snd-c)}
+.snd-cons .snd-sym{color:var(--ink)}
+.snd-ex{font-size:14.5px;font-weight:500;color:var(--ink)}
+.snd-ex mark,.ipa-ex mark{
+  background:none;color:inherit;font-weight:700;
+  text-decoration:underline;text-decoration-color:var(--snd-c,var(--accent));
+  text-decoration-thickness:2px;text-underline-offset:3px;
+}
+.snd-vi{font-size:12px;line-height:1.35;color:var(--ink-3)}
+
+.snd-marks{display:flex;flex-direction:column;gap:10px}
+.snd-mark{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;font-size:13.5px;color:var(--ink-2)}
+.snd-mark b{
+  font-family:var(--ipa-font);font-size:22px;text-align:center;
+  padding:4px 0;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);
+}
+
+/* ---------- phiên âm bấm được ---------- */
+.ipa-link{
+  font:inherit;color:inherit;background:none;border:0;padding:0 2px;margin:0 -2px;border-radius:4px;
+  cursor:help;text-decoration:underline dotted;text-decoration-color:var(--line-strong);text-underline-offset:4px;
+  transition:color .15s ease,background-color .15s ease;
+}
+.ipa-link:hover{color:var(--accent);background:var(--accent-soft);text-decoration-color:var(--accent)}
+.ipa-link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ---------- hộp thoại tách âm ---------- */
+.ipa-title{font-family:var(--ipa-font);font-weight:600;letter-spacing:.01em}
+.ipa-list{display:flex;flex-direction:column;gap:6px}
+.ipa-row{
+  display:grid;grid-template-columns:62px minmax(0,1.1fr) minmax(0,1.6fr) 34px;align-items:center;gap:12px;
+  padding:8px 10px 8px 0;border-radius:var(--r-md);border:1px solid var(--line);
+  border-left:3px solid var(--snd-c,var(--line-strong));background:var(--surface);
+}
+.ipa-sym{font-family:var(--ipa-font);font-size:24px;font-weight:600;text-align:center;color:var(--snd-c,var(--ink));line-height:1.1}
+.ipa-row.snd-cons .ipa-sym{color:var(--ink)}
+.ipa-sym small{display:block;font-size:11px;font-weight:500;color:var(--ink-3)}
+.ipa-ex{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ipa-vi{font-size:13px;line-height:1.4;color:var(--ink-2)}
+.ipa-stress{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--bad);background:var(--bad-soft);padding:2px 7px;border-radius:99px}
+.ipa-stress.is-2{color:var(--ink-3);background:var(--surface-3)}
+.ipa-gap{height:6px;border-bottom:1px dashed var(--line);margin-bottom:6px}
+.ipa-row.is-unknown{opacity:.7}
+
+@media (max-width:900px){
+  .snd-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+  .snd{padding:14px 6px 11px}
+  .snd-sym{font-size:27px}
+  .snd-vi{font-size:11.5px}
+  .ipa-row{grid-template-columns:48px minmax(0,1fr) 34px;row-gap:2px}
+  .ipa-sym{grid-row:1/3}
+  .ipa-ex{grid-column:2}
+  .ipa-vi{grid-column:2;grid-row:2}
+  .ipa-row > :last-child{grid-column:3;grid-row:1/3}
+}

@@ -34,6 +34,7 @@ const CSS_PARTS = [
   "src/styles/base.css",
   "src/styles/components.css",
   "src/styles/motion.css",
+  "src/styles/sounds.css",       // bảng phiên âm
   "src/styles/responsive.css",   // media query phải nằm cuối
 ];
 
@@ -45,6 +46,7 @@ const HTML_PARTS = [
   "src/views/review.html",
   "src/views/vault.html",
   "src/views/progress.html",
+  "src/views/sounds.html",
   "src/shell-close.html",
   "src/dialogs.html",
 ];
@@ -66,6 +68,7 @@ const JS_PARTS = [
   "src/modules/today/today.js",
   "src/modules/vocabulary/vault-view.js",
   "src/modules/progress/progress.js",
+  "src/modules/sounds/ipa.js",            // bảng IPA + tách phiên âm
   "src/modules/review/session.js",        // flashcard, quiz, dictation
   "src/modules/vocabulary/word-form.js",  // dialog thêm/sửa từ
   "src/shared/storage/backup.js",         // export/import JSON
