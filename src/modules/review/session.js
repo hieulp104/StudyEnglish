@@ -92,7 +92,10 @@
     if (!silent) renderSetup();
   }
 
-  function wordById(id) { return state.words.filter(function (w) { return w.id === id; })[0]; }
+  function wordById(id) {
+    for (var i = 0; i < state.words.length; i++) if (state.words[i].id === id) return state.words[i];
+    return undefined;
+  }
 
   function nextItem() {
     if (session.pos >= session.queue.length) return finishSession();
@@ -269,7 +272,7 @@
     } else {
       $("#fc-pos").textContent = w.pos;
       $("#fc-word").textContent = w.word;
-      $("#fc-ipa").textContent = w.ipa || "";
+      $("#fc-ipa").innerHTML = ipaLink(w.ipa, w.word);
       $("#fc-speak").hidden = !speech.supported;
       $("#fc-vi").textContent = w.vi;
       $(".face-back .def-k").textContent = "Vietnamese";
@@ -449,7 +452,8 @@
       $("#q-subject").className = "quiz-subject small";
     }
     $("#q-subject").textContent = subject;
-    $("#q-sub").textContent = sub;
+    // mc-vi: dòng phụ là phiên âm của chính từ đang hỏi → cho bấm để tách âm
+    $("#q-sub").innerHTML = kind === "mc-vi" ? ipaLink(w.ipa, w.word) : esc(sub);
 
     var opts = shuffle(pool);
     $("#q-opts").innerHTML = opts.map(function (t, i) {
@@ -494,8 +498,8 @@
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
         (speech.supported ? '<div class="verdict-audio">' +
-          '<button class="icon-btn speak" data-act="speak-word" title="Nghe tu">' + ICON.speak + "</button>" +
-          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe ca cau">' + ICON.speakEx + "</button>" : "") +
+          '<button class="icon-btn speak" data-act="speak-word" title="Nghe từ" aria-label="Nghe từ">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe cả câu" aria-label="Nghe cả câu">' + ICON.speakEx + "</button>" : "") +
         "</div>" : "") +
       "</div>";
 
@@ -516,9 +520,9 @@
     var w = session.item.word;
     var before = w.level;
     var res = recordAnswer(w, grade);
-    if (res.learning) floatBadge("Nho lan " + res.step + "/" + res.of + " - gap lai ngay trong buoi nay");
-    else if (res.retired) floatBadge("Da thuoc - rut khoi vong on");
-    else if (res.up) floatBadge("Box " + before + " -> " + w.level);
+    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
+    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
+    else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
     else if (res.down) floatBadge("Back to box 1", true);
     session.pos++;
     saveSessionState();
@@ -532,10 +536,10 @@
      ca hai deu lam hong du lieu va lam nan. Tu moi duoc xem tron ven mot lan
      da, roi moi quay lai duoi dang cau hoi o cuoi buoi. */
   function showTeachCard(w) {
-    $("#q-prompt").textContent = "New word - read it first";
+    $("#q-prompt").textContent = "New word — read it first";
     $("#q-subject").className = "quiz-subject";
     $("#q-subject").textContent = w.word;
-    $("#q-sub").textContent = [w.ipa, w.pos].filter(Boolean).join("  \u00b7  ");
+    $("#q-sub").innerHTML = ipaLink(w.ipa, w.word) + (w.ipa && w.pos ? "  \u00b7  " : "") + esc(w.pos || "");
     $("#q-opts").innerHTML = "";
     $("#q-type-row").hidden = true;
     $("#q-dunno").hidden = true;
@@ -548,8 +552,8 @@
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
         (speech.supported ? '<div class="verdict-audio">' +
-          '<button class="icon-btn speak" data-act="speak-word" title="Nghe tu">' + ICON.speak + "</button>" +
-          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe ca cau">' + ICON.speakEx + "</button>" : "") +
+          '<button class="icon-btn speak" data-act="speak-word" title="Nghe từ" aria-label="Nghe từ">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe cả câu" aria-label="Nghe cả câu">' + ICON.speakEx + "</button>" : "") +
         "</div>" : "") +
       "</div>";
     $("#q-teach-wrap").hidden = false;
@@ -563,7 +567,7 @@
     session.teaching = false;
     var w = session.item.word;
     var res = recordAnswer(w, "good");
-    if (res.learning) floatBadge("Da xem - se hoi lai o cuoi buoi");
+    if (res.learning) floatBadge("Đã xem — sẽ hỏi lại ở cuối buổi");
     session.pos++;
     saveSessionState();
     renderChrome();

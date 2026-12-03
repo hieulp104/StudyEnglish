@@ -139,7 +139,8 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 .empty p{max-width:44ch;margin:0 auto 16px}
 
 /* ---------- session (one thing at a time) ---------- */
-.session-wrap{max-width:640px;margin:0 auto;padding:6px 0 40px}
+/* thẻ ôn ngồi hơi thấp xuống thay vì dán sát mép trên màn hình lớn */
+.session-wrap{max-width:640px;margin:0 auto;padding:clamp(6px,5vh,48px) 0 40px}
 .session-top{display:flex;align-items:center;gap:14px;margin-bottom:26px}
 .progress{flex:1;height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .progress i{display:block;height:100%;background:var(--accent);border-radius:99px;width:0;transition:width .45s cubic-bezier(.2,.8,.25,1)}
@@ -258,7 +259,9 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 .bar-line{display:grid;grid-template-columns:112px minmax(0,1fr) 48px;gap:12px;align-items:center}
 .bar-line .lbl{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:7px}
 .bar-track{height:9px;border-radius:99px;background:var(--surface-3);overflow:hidden}
-.bar-fill{height:100%;border-radius:99px;background:var(--accent);width:0;transition:width .7s cubic-bezier(.2,.8,.25,1)}
+/* <i> là phần tử inline: thiếu display:block thì width bị bỏ qua và mọi thanh
+   đều trống trơn dù số liệu có đủ */
+.bar-fill{display:block;height:100%;border-radius:99px;background:var(--accent);width:0;transition:width .7s cubic-bezier(.2,.8,.25,1)}
 .bar-fill.gold{background:var(--gold)}
 .bar-line .val{font-family:var(--mono);font-size:12px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}
 .col-chart{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px;overflow-x:auto}
@@ -267,6 +270,7 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 .col i.zero{background:var(--surface-3);border-color:var(--line)}
 .col span{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);white-space:nowrap}
 .col b{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;font-weight:400}
+.chart-note{font-size:12.5px;color:var(--ink-3);margin-top:12px;text-align:center}
 .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
 
 /* ---------- dialog ---------- */

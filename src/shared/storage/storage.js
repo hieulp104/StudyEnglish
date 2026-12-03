@@ -92,42 +92,77 @@
     pendingSave = true;
     setBackendBadge("saving");
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(pushRemote, 400);
+    saveTimer = setTimeout(function () { saveTimer = null; pushRemote(); }, 400);
+  }
+
+  /* MỖI LÚC CHỈ MỘT LƯỢT GHI
+     Hai lượt PUT bay song song thì không ai hứa lượt nào tới server trước.
+     Lượt cũ về sau sẽ ghi đè lượt mới — mất đúng điểm chấm vừa bấm. Nên khi
+     đang có một lượt trên đường, lượt sau chỉ đánh dấu "còn nợ" và được gửi
+     ngay khi lượt trước xong. Payload luôn lấy trạng thái MỚI NHẤT lúc gửi. */
+  var inFlight = false;
+  var lastToastAt = 0;
+
+  function remotePayload() {
+    // Server chặn mọi payload rỗng trừ khi cờ này bật, để một lỗi lập trình
+    // không quét sạch kho được nữa.
+    var p = JSON.stringify({ words: state.words, log: state.log, best: state.best, allowEmpty: emptyOnPurpose });
+    emptyOnPurpose = false;
+    return p;
   }
 
   function pushRemote() {
-    // Server chặn mọi payload rỗng trừ khi cờ này bật, để một lỗi lập trình
-    // không quét sạch kho được nữa.
-    var payload = JSON.stringify({ words: state.words, log: state.log, best: state.best, allowEmpty: emptyOnPurpose });
-    emptyOnPurpose = false;
+    if (inFlight) { pendingSave = true; return; }
+    inFlight = true;
     pendingSave = false;
+    var failed = false;
     fetch(API + "/state", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: payload
+      body: remotePayload()
     }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       setBackendBadge(pendingSave ? "saving" : "server");
     }).catch(function () {
+      failed = true;
       setBackendBadge("offline");
-      // Không im lặng nuốt lỗi: mất mạng giữa buổi ôn thì phải biết ngay.
-      toast("Không ghi được xuống server — kiểm tra Docker còn chạy không");
+      // Giữ lại để lần bấm sau (hoặc lúc đóng tab) thử tiếp. Không tự thử lại
+      // ngay: server đang sập thì vòng lặp 400ms chỉ tổ dội request.
+      pendingSave = true;
+      // Không im lặng nuốt lỗi — nhưng cũng đừng xả một tràng toast mỗi lần bấm.
+      if (Date.now() - lastToastAt > 8000) {
+        lastToastAt = Date.now();
+        toast("Không ghi được xuống server — kiểm tra Docker còn chạy không");
+      }
+    }).then(function () {
+      inFlight = false;
+      if (pendingSave && !failed && !saveTimer) saveTimer = setTimeout(function () { saveTimer = null; pushRemote(); }, 400);
     });
   }
 
-  // Trình duyệt có thể đóng tab khi lượt ghi gộp còn đang chờ.
-  window.addEventListener("beforeunload", function () {
-    if (backend === "server" && pendingSave) {
-      clearTimeout(saveTimer);
-      try {
-        navigator.sendBeacon(
-          API + "/state",
-          new Blob([JSON.stringify({ words: state.words, log: state.log, best: state.best })],
-                   { type: "application/json" })
-        );
-      } catch (e) { /* đóng tab rồi thì cũng không báo được cho ai */ }
+  /* Tab bị ẩn hoặc đóng khi lượt ghi gộp còn đang chờ → gửi ngay.
+     "pagehide"/"visibilitychange" đáng tin hơn "beforeunload", nhất là trên
+     điện thoại, nơi tab thường bị hệ điều hành giết chứ không được đóng.
+     keepalive cho phép request sống tiếp sau khi trang đã đi; quá 64KB thì
+     trình duyệt từ chối, lúc đó lùi về sendBeacon (server nhận cả POST). */
+  function flushNow(leaving) {
+    if (backend !== "server" || !pendingSave) return;
+    clearTimeout(saveTimer); saveTimer = null;
+    // Chỉ ẩn tab (trang vẫn sống): giữ luật một-lượt-một-lúc, chuỗi .then()
+    // của lượt đang bay sẽ tự gửi tiếp. Trang sắp chết thì không đợi được nữa.
+    if (!leaving) { if (!inFlight) pushRemote(); return; }
+    pendingSave = false;
+    var body = remotePayload();
+    try {
+      fetch(API + "/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: body, keepalive: true })
+        .catch(function () { pendingSave = true; });
+    } catch (e) {
+      try { navigator.sendBeacon(API + "/state", new Blob([body], { type: "application/json" })); }
+      catch (e2) { /* đóng tab rồi thì cũng không báo được cho ai */ }
     }
-  });
+  }
+  window.addEventListener("pagehide", function () { flushNow(true); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushNow(false); });
 
   function loadRemote() {
     if (!serverPossible()) return Promise.resolve(false);

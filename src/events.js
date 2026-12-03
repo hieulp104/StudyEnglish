@@ -185,6 +185,16 @@
     answerQuiz(false, null);
   });
 
+  // Bảng phiên âm. Một bộ nghe chung cho cả trang: phiên âm nằm ở thẻ ôn,
+  // quiz, danh sách từ — đều là HTML vẽ lại liên tục nên gắn từng nút không xuể.
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest(".ipa-link");
+    if (link) { e.stopPropagation(); openIpa(link.dataset.ipa, link.dataset.word); return; }
+    var say = e.target.closest("[data-say]");
+    if (say && say.dataset.say) speak(say.dataset.say, say);
+  });
+  $("#ipa-chart").addEventListener("click", function () { $("#dlg-ipa").close(); go("sounds"); });
+
   // Vault interactions
   $("#vault-list").addEventListener("click", function (e) {
     var act = e.target.closest("[data-act]");
@@ -211,7 +221,13 @@
   });
   // Typing re-renders without the row cascade — a list that re-animates on
   // every keystroke reads as flicker, not motion.
-  $("#q-search").addEventListener("input", function () { renderVault(false); });
+  // Gõ nhanh thì chỉ vẽ lại một lần khi tay dừng — mỗi lần vẽ là dựng lại
+  // HTML của cả trăm hàng.
+  var searchTimer = null;
+  $("#q-search").addEventListener("input", function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { renderVault(false); }, 90);
+  });
   ["#f-tag", "#f-pos", "#f-flag", "#f-sort"].forEach(function (s) {
     $(s).addEventListener("change", function () { renderVault(true); });
   });

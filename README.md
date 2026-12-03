@@ -90,7 +90,8 @@ curl -X PUT http://localhost:3100/api/state \
 |---|---|
 | `GET /api/health` | Kiểm tra server và database còn sống |
 | `GET /api/state` | Lấy toàn bộ kho từ + lịch sử học |
-| `PUT /api/state` | Ghi đè toàn bộ, trong một giao dịch |
+| `PUT /api/state` | Ghi đè toàn bộ, trong một giao dịch (một câu upsert hàng loạt) |
+| `POST /api/state` | Giống PUT — để `sendBeacon` lúc đóng tab dùng được |
 | `GET /api/words` | Danh sách từ, sắp theo bảng chữ cái |
 | `POST /api/words` | Thêm hoặc sửa một từ (hoặc một mảng từ) |
 | `GET`/`DELETE /api/words/:id` | Xem hoặc xoá một từ |

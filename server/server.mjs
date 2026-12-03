@@ -9,8 +9,9 @@
  * thêm một tầng trừu tượng chỉ tổ khó đọc.
  */
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import pg from "pg";
 
 const PORT = Number(process.env.PORT || 3100);
@@ -85,14 +86,44 @@ const INSERT = `
     fav=EXCLUDED.fav, hard=EXCLUDED.hard, added_at=EXCLUDED.added_at,
     last_review=EXCLUDED.last_review, updated_at=now()`;
 
-function json(res, code, body) {
-  const s = JSON.stringify(body);
-  res.writeHead(code, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": Buffer.byteLength(s),
-    "Cache-Control": "no-store",
-  });
-  res.end(s);
+/* Cùng phép upsert như INSERT ở trên, nhưng cho cả mảng một lúc. */
+const BULK_WORDS = `
+  INSERT INTO words (${COLS})
+  SELECT id, word, ipa, pos, en, vi, ex, ex_vi, note, tags, level, ease,
+         interval_days, due, reps, lapses, easy_streak, retired, fav, hard,
+         added_at, last_review
+  FROM jsonb_to_recordset($1::jsonb) AS x(
+    id text, word text, ipa text, pos text, en text, vi text, ex text, ex_vi text, note text,
+    tags text[], level int, ease real, interval_days int, due text, reps int, lapses int,
+    easy_streak int, retired boolean, fav boolean, hard boolean, added_at text, last_review text)
+  ON CONFLICT (id) DO UPDATE SET
+    word=EXCLUDED.word, ipa=EXCLUDED.ipa, pos=EXCLUDED.pos, en=EXCLUDED.en,
+    vi=EXCLUDED.vi, ex=EXCLUDED.ex, ex_vi=EXCLUDED.ex_vi, note=EXCLUDED.note, tags=EXCLUDED.tags,
+    level=EXCLUDED.level, ease=EXCLUDED.ease, interval_days=EXCLUDED.interval_days,
+    due=EXCLUDED.due, reps=EXCLUDED.reps, lapses=EXCLUDED.lapses,
+    easy_streak=EXCLUDED.easy_streak, retired=EXCLUDED.retired,
+    fav=EXCLUDED.fav, hard=EXCLUDED.hard, added_at=EXCLUDED.added_at,
+    last_review=EXCLUDED.last_review, updated_at=now()`;
+
+const BULK_LOG = `
+  INSERT INTO study_log (day, reviews, correct, goal, done)
+  SELECT day, reviews, correct, goal, done
+  FROM jsonb_to_recordset($1::jsonb) AS x(day text, reviews int, correct int, goal int, done int)
+  ON CONFLICT (day) DO UPDATE SET reviews=EXCLUDED.reviews, correct=EXCLUDED.correct,
+    goal=EXCLUDED.goal, done=EXCLUDED.done`;
+
+/* Truyền req vào thì phản hồi lớn được nén — /api/state là cả kho từ. */
+function json(res, code, body, req) {
+  let out = Buffer.from(JSON.stringify(body), "utf8");
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  if (req && out.length > 2048 && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+    out = gzipSync(out, { level: 6 });
+    headers["Content-Encoding"] = "gzip";
+    headers.Vary = "Accept-Encoding";
+  }
+  headers["Content-Length"] = out.length;
+  res.writeHead(code, headers);
+  res.end(out);
 }
 
 async function readBody(req, limitBytes = 12 * 1024 * 1024) {
@@ -132,7 +163,13 @@ async function getState() {
  * thật chứ không sót lại.
  */
 async function putState(body) {
-  const words = Array.isArray(body?.words) ? body.words.filter((w) => w && w.id && w.word) : [];
+  // Một id xuất hiện hai lần thì giữ bản sau cùng. Upsert hàng loạt không
+  // được phép đụng cùng một hàng hai lần trong một câu lệnh.
+  const byId = new Map();
+  for (const w of Array.isArray(body?.words) ? body.words : []) {
+    if (w && w.id && w.word) byId.set(String(w.id), w);
+  }
+  const words = [...byId.values()];
   const log = body?.log && typeof body.log === "object" ? body.log : {};
 
   const before = (await pool.query("SELECT count(*)::int AS n FROM words")).rows[0].n;
@@ -157,32 +194,41 @@ async function putState(body) {
     await pool.query("DELETE FROM snapshots WHERE id NOT IN (SELECT id FROM snapshots ORDER BY taken_at DESC LIMIT 10)");
   }
 
+  /* Ghi HÀNG LOẠT: cả kho đi trong một câu lệnh qua jsonb_to_recordset thay
+     vì một INSERT cho mỗi từ. Mỗi lần chấm một thẻ là một lần ghi cả kho,
+     nên 150 lượt khứ hồi tới Postgres gộp lại còn 1 — nhanh hơn hàng chục lần
+     và giữ giao dịch ngắn, ít khoá. Dọn dữ liệu đầu vào vẫn do wordToParams. */
+  const rows = words.map((w) => {
+    const p = wordToParams(w);
+    return {
+      id: p[0], word: p[1], ipa: p[2], pos: p[3], en: p[4], vi: p[5], ex: p[6], ex_vi: p[7], note: p[8],
+      tags: p[9].map(String), level: p[10], ease: p[11], interval_days: p[12], due: p[13], reps: p[14],
+      lapses: p[15], easy_streak: p[16], retired: p[17], fav: p[18], hard: p[19], added_at: p[20], last_review: p[21],
+    };
+  });
+  const days = Object.keys(log);
+  const logRows = days.map((d) => ({
+    day: d,
+    reviews: Math.max(0, Math.round(Number(log[d]?.reviews) || 0)),
+    correct: Math.max(0, Math.round(Number(log[d]?.correct) || 0)),
+    goal: Math.max(0, Math.round(Number(log[d]?.goal) || 0)),
+    done: Math.max(0, Math.round(Number(log[d]?.done) || 0)),
+  }));
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    const ids = words.map((w) => String(w.id));
+    const ids = rows.map((r) => r.id);
     if (ids.length) await client.query("DELETE FROM words WHERE NOT (id = ANY($1::text[]))", [ids]);
     else await client.query("DELETE FROM words");
 
-    for (const w of words) await client.query(INSERT, wordToParams(w));
+    if (rows.length) await client.query(BULK_WORDS, [JSON.stringify(rows)]);
 
-    const days = Object.keys(log);
     if (days.length) await client.query("DELETE FROM study_log WHERE NOT (day = ANY($1::text[]))", [days]);
     else await client.query("DELETE FROM study_log");
 
-    for (const d of days) {
-      await client.query(
-        `INSERT INTO study_log (day, reviews, correct, goal, done) VALUES ($1,$2,$3,$4,$5)
-         ON CONFLICT (day) DO UPDATE SET reviews=EXCLUDED.reviews, correct=EXCLUDED.correct,
-           goal=EXCLUDED.goal, done=EXCLUDED.done`,
-        [d,
-         Math.max(0, Math.round(Number(log[d]?.reviews) || 0)),
-         Math.max(0, Math.round(Number(log[d]?.correct) || 0)),
-         Math.max(0, Math.round(Number(log[d]?.goal) || 0)),
-         Math.max(0, Math.round(Number(log[d]?.done) || 0))]
-      );
-    }
+    if (logRows.length) await client.query(BULK_LOG, [JSON.stringify(logRows)]);
 
     await client.query(
       "INSERT INTO meta (k,v) VALUES ('best',$1) ON CONFLICT (k) DO UPDATE SET v=EXCLUDED.v",
@@ -203,12 +249,41 @@ async function putState(body) {
 
 const TYPES = { html: "text/html; charset=utf-8", json: "application/json; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", svg: "image/svg+xml" };
 
-async function serveFile(res, relPath) {
+/* Trang chính ~210KB văn bản, nén gzip còn khoảng 1/4. Bản nén được giữ
+   trong bộ nhớ theo mtime nên chỉ nén lại khi `npm run build` sinh file mới.
+   "no-cache" + ETag: trình duyệt vẫn hỏi lại mỗi lần (sửa src/ xong F5 là
+   thấy ngay) nhưng file chưa đổi thì chỉ nhận về 304 rỗng. */
+const fileCache = new Map();   // relPath → { mtime, etag, raw, gz }
+const COMPRESSIBLE = new Set(["html", "json", "css", "js", "svg"]);
+
+async function serveFile(req, res, relPath) {
   try {
-    const buf = await readFile(join(SITE, relPath));
-    const ext = relPath.split(".").pop();
-    res.writeHead(200, { "Content-Type": TYPES[ext] || "application/octet-stream", "Cache-Control": "no-store" });
-    res.end(buf);
+    const full = join(SITE, relPath);
+    const st = await stat(full);
+    let entry = fileCache.get(relPath);
+    if (!entry || entry.mtime !== st.mtimeMs) {
+      const raw = await readFile(full);
+      const ext = relPath.split(".").pop().toLowerCase();
+      entry = {
+        mtime: st.mtimeMs,
+        etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`,
+        type: TYPES[ext] || (ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "png" ? "image/png" : "application/octet-stream"),
+        raw,
+        gz: COMPRESSIBLE.has(ext) ? gzipSync(raw, { level: 6 }) : null,
+      };
+      fileCache.set(relPath, entry);
+    }
+    const headers = { "Content-Type": entry.type, "Cache-Control": "no-cache", ETag: entry.etag, Vary: "Accept-Encoding" };
+    if (req.headers["if-none-match"] === entry.etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    const useGz = entry.gz && /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+    const body = useGz ? entry.gz : entry.raw;
+    if (useGz) headers["Content-Encoding"] = "gzip";
+    headers["Content-Length"] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Không tìm thấy: " + relPath);
@@ -240,9 +315,11 @@ const server = createServer(async (req, res) => {
     }
 
     if (path === "/api/state") {
-      if (req.method === "GET") return json(res, 200, await getState());
-      if (req.method === "PUT") return json(res, 200, { ok: true, ...(await putState(await readBody(req))) });
-      return json(res, 405, { error: "Chỉ nhận GET hoặc PUT" });
+      if (req.method === "GET") return json(res, 200, await getState(), req);
+      // POST là bí danh của PUT: navigator.sendBeacon (lượt ghi lúc đóng tab)
+      // chỉ biết gửi POST. Trước đây nó luôn nhận 405 và lượt ghi cuối mất trắng.
+      if (req.method === "PUT" || req.method === "POST") return json(res, 200, { ok: true, ...(await putState(await readBody(req))) });
+      return json(res, 405, { error: "Chỉ nhận GET, PUT hoặc POST" });
     }
 
     // Sửa một từ mà không phải gửi lại cả kho — tiện khi thao tác bằng curl.
@@ -291,10 +368,10 @@ const server = createServer(async (req, res) => {
           "<p style='color:#667'>File <code>recall-vault-local.html</code> được sinh ra từ <code>src/</code> nên không nằm trong Git.</p></div>"
         );
       }
-      return serveFile(res, "recall-vault-local.html");
+      return serveFile(req, res, "recall-vault-local.html");
     }
-    if (path === "/huong-dan" || path === "/docs") return serveFile(res, "docs/huong-dan-su-dung.html");
-    if (/^\/docs\/[a-z0-9._-]+$/i.test(path)) return serveFile(res, path.slice(1));
+    if (path === "/huong-dan" || path === "/docs") return serveFile(req, res, "docs/huong-dan-su-dung.html");
+    if (/^\/docs\/[a-z0-9._-]+$/i.test(path)) return serveFile(req, res, path.slice(1));
 
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("404");

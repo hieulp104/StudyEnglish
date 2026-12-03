@@ -33,6 +33,7 @@
     var days = [];
     for (var d = 13; d >= 0; d--) { var k = dayOffsetKey(-d); days.push({ k: k, n: (state.log[k] || {}).reviews || 0 }); }
     var dmax = Math.max(1, Math.max.apply(null, days.map(function (x) { return x.n; })));
+    $("#day-note").hidden = days.some(function (x) { return x.n > 0; });
     $("#day-chart").innerHTML = days.map(function (x) {
       var dt = new Date(x.k + "T00:00:00");
       var h = x.n ? Math.max(6, Math.round(x.n / dmax * 92)) : 3;

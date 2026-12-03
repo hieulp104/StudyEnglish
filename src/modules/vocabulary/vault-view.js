@@ -50,10 +50,10 @@
 
     var body = rows.map(function (w) {
       return '<div class="row" data-id="' + w.id + '">' +
-        '<div class="row-word"><b>' + esc(w.word) + "</b>" + (w.ipa ? '<span class="ipa">' + esc(w.ipa) + "</span>" : "") + "</div>" +
+        '<div class="row-word"><b>' + esc(w.word) + "</b>" + (w.ipa ? '<span class="ipa">' + ipaLink(w.ipa, w.word) + "</span>" : "") + "</div>" +
         '<div class="row-mean"><div class="vi">' + esc(w.vi) + '</div><div class="en">' + esc(w.en || w.ex) + "</div></div>" +
         '<div class="row-pos"><span class="pos">' + esc(w.pos) + "</span></div>" +
-        "<div>" + pips(w.level, w.reps) + "</div>" +
+        '<div class="row-box">' + pips(w.level, w.reps) + "</div>" +
         '<div class="row-due' + (isDue(w) ? " is-due" : "") + '">' + dueLabel(w) +
           (isLeech(w) ? '<div><span class="pill pill-leech">quên ' + w.lapses + " lần</span></div>" : "") + "</div>" +
         '<div class="row-acts">' +
