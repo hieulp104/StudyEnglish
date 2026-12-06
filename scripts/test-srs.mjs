@@ -27,11 +27,13 @@ const dayOffsetKey = (n) => {
   d.setDate(d.getDate() + n);
   return todayKey(d);
 };
+const daysBetween = (a, b) =>
+  Math.round((new Date(a + "T00:00:00") - new Date(b + "T00:00:00")) / 86400000);
 const state = { words: [], log: {}, best: 0 };
 const save = () => {};
 
 const load = new Function(
-  "state", "todayKey", "dayOffsetKey", "save", "out",
+  "state", "todayKey", "dayOffsetKey", "daysBetween", "save", "out",
   src + `
   out.schedulePreview = schedulePreview;
   out.applyGrade = applyGrade;
@@ -39,12 +41,18 @@ const load = new Function(
   out.isLeech = isLeech;
   out.isDue = isDue;
   out.streak = streak;
+  out.slipRatio = slipRatio;
+  out.dayPlan = dayPlan;
+  out.dayGoal = dayGoal;
+  out.planLeft = planLeft;
   out.BOX = BOX;
   out.LEARN_STEPS = LEARN_STEPS;
-  out.LEECH_LAPSES = LEECH_LAPSES;`
+  out.LEECH_LAPSES = LEECH_LAPSES;
+  out.RECHECK_FIRST = RECHECK_FIRST;
+  out.REVIEW_PER_DAY = REVIEW_PER_DAY;`
 );
 const srs = {};
-load(state, todayKey, dayOffsetKey, save, srs);
+load(state, todayKey, dayOffsetKey, daysBetween, save, srs);
 
 /* ---- khung test tí hon ---- */
 let pass = 0, fail = 0;
@@ -150,6 +158,87 @@ console.log("\nĐỘ CHÍNH XÁC — lần đầu gặp không tính");
   const fresh2 = newWord({ id: "f2" });
   srs.applyGrade(fresh2, "again");    // chưa thấy bao giờ mà bấm Again
   check("Again ở lần đầu gặp cũng chỉ là learn", [state.log[k].reviews, state.log[k].learn, state.log[k].correct], [3, 2, 1]);
+}
+
+console.log("\nÔN TRỄ MÀ VẪN NHỚ — cộng một phần số ngày trễ");
+{
+  // hộp 2, hẹn 3 ngày, trễ 5 ngày → Good: 7 × (3 + 5·½) / 3 ≈ 13 ngày
+  const late = newWord({ level: 2, interval: 3, reps: 4, due: dayOffsetKey(-5) });
+  const g = srs.schedulePreview(late, "good");
+  check("Good trễ 5 ngày: 7 → 13 ngày", g.interval, 13);
+  check("…và đúng hạn thì vẫn 7 ngày", srs.schedulePreview(newWord({ level: 2, interval: 3, reps: 4 }), "good").interval, 7);
+  // trễ nhiều: hộp phải đuổi theo, để lần Good sau không tụt khoảng cách
+  const far = newWord({ level: 2, interval: 4, reps: 6, due: dayOffsetKey(-87) });
+  const f = srs.schedulePreview(far, "good");
+  check("Good trễ 87 ngày: giãn ra cả tháng", f.interval >= 35, true);
+  check("…và hộp lên theo (hộp 5)", f.level, 5);
+  const h = srs.schedulePreview(newWord({ level: 3, interval: 7, reps: 5, due: dayOffsetKey(-8) }), "hard");
+  check("Hard trễ chỉ cộng ¼ và giữ hộp", [h.level, h.interval], [3, 5]);
+  const e = srs.schedulePreview(newWord({ level: 5, interval: 35, reps: 9, due: dayOffsetKey(-35) }), "easy");
+  check("Easy cộng trọn số ngày trễ", e.interval, 222);
+  check("Again thì trễ bao nhiêu cũng về hộp 1",
+    srs.schedulePreview(newWord({ level: 4, interval: 16, reps: 7, due: dayOffsetKey(-30) }), "again").level, 1);
+  check("từ đang học lại (interval 0) không được cộng",
+    srs.schedulePreview(newWord({ level: 1, interval: 0, reps: 3, due: dayOffsetKey(-20) }), "good").interval, 3);
+  check("từ mới không được cộng",
+    srs.schedulePreview(newWord({ due: dayOffsetKey(-20) }), "good").interval, 3);
+}
+
+console.log("\nTỪ ĐÃ RÚT — hẹn kiểm tra lại");
+{
+  check("kỳ kiểm tra đầu là 90 ngày", srs.RECHECK_FIRST, 90);
+  const w = newWord({ level: 4, interval: 25, reps: 8, easyStreak: 2 });
+  check("nút Easy lần 3 hiện đúng 90 ngày", srs.schedulePreview(w, "easy").interval, 90);
+  const lateEasy = newWord({ level: 4, interval: 24, reps: 8, easyStreak: 2, due: dayOffsetKey(-65) });
+  check("rút lúc ôn trễ: Easy không ngắn hơn Good",
+    srs.schedulePreview(lateEasy, "easy").interval >= srs.schedulePreview(lateEasy, "good").interval, true);
+  const r = srs.applyGrade(w, "easy");
+  check("Easy lần 3 → rút", [w.retired, r.retired], [true, true]);
+  check("…hẹn kiểm tra sau 90 ngày", daysFromToday(w.due), 90);
+  check("…và hôm nay không đến hạn", srs.isDue(w), false);
+  const due = newWord({ level: 4, interval: 90, reps: 9, retired: true, due: dayOffsetKey(-3) });
+  check("tới kỳ kiểm tra → đến hạn", srs.isDue(due), true);
+  const kept = Object.assign({}, due);
+  const k = srs.applyGrade(kept, "good");
+  check("kiểm tra lại, vẫn nhớ → rút tiếp", [kept.retired, k.kept], [true, true]);
+  check("…kỳ sau cách gấp đôi (180 ngày)", kept.interval, 180);
+  check("…tối đa 1 năm", srs.schedulePreview(newWord({ retired: true, interval: 300, reps: 9 }), "good").interval, 365);
+  const lost = Object.assign({}, due);
+  const l = srs.applyGrade(lost, "again");
+  check("kiểm tra lại mà quên → về vòng ôn, hộp 1", [lost.retired, lost.level, l.back], [false, 1, true]);
+  const shaky = Object.assign({}, due);
+  srs.applyGrade(shaky, "hard");
+  check("kiểm tra lại mà phải nghĩ lâu → cũng về vòng ôn", shaky.retired, false);
+}
+
+console.log("\nĐỘ TRỄ TƯƠNG ĐỐI — sắp quên đi trước, đã quên hẳn đi sau");
+{
+  const strong = newWord({ interval: 24, reps: 8, due: dayOffsetKey(-65) });   // trễ ~2.7 lần
+  const weak = newWord({ interval: 4, reps: 4, due: dayOffsetKey(-87) });      // trễ ~22 lần
+  check("từ hẹn xa, trễ ít so với khoảng cách → xếp trước", srs.slipRatio(strong) < srs.slipRatio(weak), true);
+  check("đúng hạn → 0", srs.slipRatio(newWord({ interval: 7, reps: 3 })), 0);
+}
+
+console.log("\nKẾ HOẠCH NGÀY — trả nợ dần");
+{
+  const mk = (n, over) => Array.from({ length: n }, (_, i) => newWord(Object.assign({ id: over.p + i }, over)));
+  state.log = {};
+  state.words = mk(94, { p: "r", reps: 5, level: 2, interval: 4, due: dayOffsetKey(-80) })
+    .concat(mk(39, { p: "n", due: dayOffsetKey(-80) }));
+  const p = srs.dayPlan();
+  check("nợ 94 lượt ôn → hôm nay chỉ nhận 35", p.goal, srs.REVIEW_PER_DAY);
+  check("…và hoãn từ mới", p.newOk, 0);
+  state.words = mk(10, { p: "r", reps: 5, level: 2, interval: 4 }).concat(mk(39, { p: "n" }));
+  check("nợ ít → ôn hết + 9 từ mới", srs.dayPlan().goal, 19);
+  state.log[todayKey()] = { reviews: 0, correct: 0, goal: 133, done: 0, learn: 0 };
+  check("mục tiêu cũ 133 tự hạ khi chưa ôn gì", srs.dayGoal().goal, 19);
+  state.log[todayKey()] = { reviews: 4, correct: 4, goal: 25, done: 4, learn: 0 };
+  check("đã bắt đầu ôn thì mục tiêu đứng yên", srs.dayGoal().goal, 25);
+  state.log[todayKey()] = { reviews: 20, correct: 20, goal: 133, done: 20, learn: 0 };
+  check("mục tiêu luật cũ dù đã ôn dở cũng bị chặn ở 35 + 9", srs.dayGoal().goal, 44);
+  state.log[todayKey()] = { reviews: 4, correct: 4, goal: 25, done: 4, learn: 0 };
+  check("còn lại trong kế hoạch = mục tiêu − đã xong", srs.planLeft(), 21);
+  state.words = []; state.log = {};
 }
 
 console.log(`\n${pass} đạt · ${fail} hỏng\n`);

@@ -123,7 +123,7 @@
       go("today");
     }).catch(function (err) {
       sync.paused = false;
-      toast("Không khôi phục được: " + ((err && err.message) || "lỗi không rõ"));
+      toast("Couldn't restore: " + ((err && err.message) || "unknown error"));
       kick();
     });
   }
@@ -140,13 +140,93 @@
     fetch(API + "/access", { cache: "no-store" }).then(readJSON).then(showAccess, function () { $("#phone-wrap").hidden = true; });
   }
 
-  function confirmThen(title, text, okLabel, fn) {
+  function confirmThen(title, text, okLabel, fn, cancelLabel) {
     $("#confirm-title").textContent = title;
     $("#confirm-text").textContent = text;
     $("#confirm-ok").textContent = okLabel;
     var dlg = $("#dlg-confirm");
+    dlg.querySelector("[data-close]").textContent = cancelLabel || "Cancel";
     function handler() { $("#confirm-ok").removeEventListener("click", handler); dlg.close(); fn(); }
     $("#confirm-ok").addEventListener("click", handler);
     dlg.addEventListener("close", function once() { $("#confirm-ok").removeEventListener("click", handler); dlg.removeEventListener("close", once); });
     dlg.showModal();
+  }
+
+  /* ---------- dữ liệu offline của bản cũ ----------
+     Bản cũ, khi không tới được server, lặng lẽ chuyển sang lưu trong trình
+     duyệt (khoá KEY) và không bao giờ đưa lên lại. Giờ: mở app qua server mà
+     trình duyệt còn khoá đó thì tìm phần nào ở đó MỚI HƠN kho, hỏi rồi gộp:
+       • từ khớp (theo id, không thì theo chữ) mà bản offline ôn gần hơn
+         → lấy tiến độ ôn của bản offline; nội dung giữ của kho, chỉ lấp ô trống
+       • từ kho không có → thêm vào (bản cũ tự nạp bộ mẫu với id ngẫu nhiên,
+         nên phải so theo chữ, không thì nhân đôi cả kho)
+       • nhật ký ngày → lấy số lớn hơn, không cộng dồn
+     Gộp xong (hoặc chẳng có gì mới) thì cất khoá sang KEY + "-merged". Bấm
+     "Not now" thì để nguyên, lần mở sau hỏi lại — không mất gì. */
+  var LEGACY_SRS = ["level", "ease", "interval", "due", "reps", "lapses", "easyStreak", "retired", "hard", "lastReview"];
+  var LEGACY_TEXT = ["ipa", "en", "vi", "ex", "exVi", "note"];
+  var LEGACY_LOG = ["reviews", "correct", "done", "learn"];
+
+  function legacyPlan(raw) {
+    var byId = {}, byWord = {}, newer = [], extra = [], days = [];
+    state.words.forEach(function (w) { byId[w.id] = w; byWord[w.word.toLowerCase()] = w; });
+    raw.words.filter(function (w) { return w && w.word; }).map(normalise).forEach(function (lw) {
+      var w = byId[lw.id] || byWord[lw.word.toLowerCase()];
+      if (!w) { extra.push(lw); return; }
+      var a = lw.lastReview || "", b = w.lastReview || "";
+      if (a > b || (a === b && lw.reps > w.reps)) newer.push([w, lw]);
+    });
+    var log = raw.log || {};
+    Object.keys(log).forEach(function (d) {
+      if ((log[d] && log[d].reviews || 0) > (state.log[d] && state.log[d].reviews || 0)) days.push(d);
+    });
+    return { newer: newer, extra: extra, days: days.sort(), log: log, best: raw.best || 0 };
+  }
+
+  function applyLegacy(p) {
+    p.newer.forEach(function (pair) {
+      var w = pair[0], lw = pair[1];
+      LEGACY_SRS.forEach(function (f) { w[f] = lw[f]; });
+      LEGACY_TEXT.forEach(function (f) { if (!w[f] && lw[f]) w[f] = lw[f]; });
+    });
+    var ids = {};
+    state.words.forEach(function (w) { ids[w.id] = true; });
+    p.extra.forEach(function (lw) { if (ids[lw.id]) lw.id = uid(); state.words.push(lw); });
+    p.days.forEach(function (d) {
+      var inc = p.log[d], cur = state.log[d] || (state.log[d] = { reviews: 0, correct: 0, goal: 0, done: 0, learn: 0 });
+      LEGACY_LOG.forEach(function (f) { cur[f] = Math.max(cur[f] || 0, inc[f] || 0); });
+    });
+    if (p.best > state.best) state.best = p.best;
+  }
+
+  function retireLegacy(raw) {
+    try { localStorage.setItem(KEY + "-merged", raw); localStorage.removeItem(KEY); } catch (e) { /* đầy thì thôi */ }
+  }
+
+  function offerLegacyMerge() {
+    if (backend !== "server" || sync.offline || !storageOK) return;
+    var raw = null, data = null;
+    try { raw = localStorage.getItem(KEY); data = raw && JSON.parse(raw); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.words)) return;
+    var p = legacyPlan(data);
+    if (!p.newer.length && !p.extra.length && !p.days.length) { retireLegacy(raw); return; }
+    var parts = [];
+    if (p.newer.length) parts.push(p.newer.length + (p.newer.length === 1 ? " word" : " words") + " with newer progress");
+    if (p.extra.length) parts.push(p.extra.length + (p.extra.length === 1 ? " word" : " words") + " not in the vault (" +
+      p.extra.slice(0, 3).map(function (w) { return w.word; }).join(", ") + (p.extra.length > 3 ? ", …" : "") + ")");
+    if (p.days.length) parts.push("reviews from " + p.days.length + (p.days.length === 1 ? " day" : " days") + " the server never received");
+    confirmThen(
+      "Merge study data saved offline?",
+      "An older version of the app kept your progress in this browser while the server was unreachable, and never uploaded it. Found: " +
+        parts.join("; ") + ". Merging keeps whichever progress is newer and never removes anything.",
+      "Merge",
+      function () {
+        applyLegacy(p);
+        retireLegacy(raw);
+        save();
+        refreshView();
+        toast("Merged — offline progress is now in the vault");
+      },
+      "Not now"
+    );
   }

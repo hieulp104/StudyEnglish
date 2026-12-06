@@ -10,40 +10,56 @@
     var day = dayGoal();
     var goal = day.goal;
     var doneToday = day.done;
+    var left = planLeft();
     var pct = goal ? Math.min(100, Math.round(doneToday / goal * 100)) : 100;
     var extra = Math.max(0, doneToday - goal);
     var C = 119.4;
     $("#ring-fg").style.strokeDashoffset = C - (C * pct / 100);
     $("#ring-pct").textContent = pct + "%";
-    $("#day-ring").classList.toggle("is-done", due.length === 0 && doneToday > 0);
+    $("#day-ring").classList.toggle("is-done", left === 0 && doneToday > 0);
     $("#day-ring").title = goal
-      ? "Kế hoạch hôm nay: " + doneToday + "/" + goal + " từ đã xong" + (extra ? " (+" + extra + " ngoài kế hoạch)" : "")
-      : "Hôm nay không có từ nào đến hạn";
+      ? "Today's plan: " + doneToday + " of " + goal + " done" + (extra ? " (+" + extra + " extra)" : "")
+      : "Nothing was due when the day started";
 
-    countTo($("#due-num"), due.length);
-    $("#due-num").classList.toggle("has-due", due.length > 0);
-    $("#due-cap").textContent = due.length === 0
+    /* Số lớn = phần còn lại của KẾ HOẠCH hôm nay, không phải cả đống nợ.
+       Các viên bên dưới chia đúng đống từ đang đến hạn thành từng nhóm rời
+       nhau — mỗi từ chỉ nằm trong một viên, cộng lại vừa bằng tổng. */
+    var reviewsDue = due.filter(function (w) { return w.reps > 0; }).length;
+    var waiting = Math.max(0, reviewsDue - left);   // lượt ôn dời sang ngày sau
+    var waitDays = Math.ceil(waiting / REVIEW_PER_DAY);
+    countTo($("#due-num"), left);
+    $("#due-num").classList.toggle("has-due", left > 0);
+    $("#due-cap").textContent = !due.length
       ? "Nothing is due. Your intervals are doing the work — come back tomorrow, or add something new."
-      : (due.length === 1 ? "word is due for review today." : "words are due for review today.");
+      : !left
+        ? "Today's plan is done. The other " + due.length + " can wait — or keep going if you have time."
+        : (left === 1 ? "word" : "words") + " left in today's plan" +
+          (waiting ? " — the other " + waiting + " reviews are spread over the next " + (waitDays === 1 ? "day." : waitDays + " days.") : ".");
 
-    // Con số lớn gộp ba thứ rất khác nhau. Tách ra thì mới thấy vì sao nó
-    // không về 0: từ mới mỗi ngày một đợt, từ quay lại đúng lịch, và từ đang
-    // phải học lại vì bấm Again.
-    var fresh   = due.filter(function (w) { return w.reps === 0; }).length;
-    var relearn = due.filter(function (w) { return w.reps > 0 && w.level === 1; }).length;
-    var back    = due.length - fresh - relearn;
+    var plan = dayPlan();
+    var relearn = 0, overdue = 0, onTime = 0, recheck = 0;
+    due.forEach(function (w) {
+      if (!w.reps) return;
+      if (w.retired) recheck++;
+      else if (w.level === 1) relearn++;
+      else if (isOverdue(w)) overdue++;
+      else onTime++;
+    });
     var meta = [];
-    if (fresh)   meta.push('<span class="pill pill-new">' + fresh + " new today</span>");
-    if (back)    meta.push('<span class="pill pill-due">' + back + " coming back</span>");
+    if (overdue) meta.push('<span class="pill pill-late">' + overdue + " overdue</span>");
+    if (onTime)  meta.push('<span class="pill pill-due">' + onTime + " due today</span>");
     if (relearn) meta.push('<span class="pill pill-relearn">' + relearn + " relearning</span>");
-    // Nợ từ những ngày trước. Phải nhìn thấy thì mới biết mình đang tụt lại.
-    var late = due.filter(isOverdue).length;
-    if (late) meta.push('<span class="pill pill-late">' + late + " carried over</span>");
+    if (recheck) meta.push('<span class="pill pill-due">' + recheck + " mastered · re-check</span>");
+    // Từ mới không phải nợ: chỉ một đợt mỗi phiên, và tạm dừng khi nợ còn dày.
+    if (plan.fresh) meta.push(plan.newOk
+      ? '<span class="pill pill-new">' + plan.fresh + " new" + (plan.fresh > plan.newOk ? " · " + plan.newOk + " per session" : "") + "</span>"
+      : '<span class="pill pill-rest" title="New words resume once fewer than ' + NEW_HOLD_AT + ' reviews are due">' + plan.fresh + " new · on hold</span>");
     if (extra) meta.push('<span class="pill pill-extra">+' + extra + " beyond today's plan</span>");
     if (!due.length) {
-      // Chỉ từ còn trong vòng ôn — từ đã rút có hạn cũ nhưng sẽ không bao giờ quay lại.
-      var next = activeWords().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
-      if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " + dueLabel(next) + "</span>");
+      // Kể cả từ đã rút: kỳ kiểm tra lại của nó cũng là một lần "quay lại".
+      var next = state.words.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
+      if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " +
+        (next.retired ? "re-check in " + fmtInterval(daysBetween(next.due, todayKey())) : dueLabel(next)) + "</span>");
     }
     var hard = activeWords().filter(function (w) { return w.hard; }).length;
     if (hard) meta.push('<span class="pill pill-rest">' + hard + " marked hard</span>");

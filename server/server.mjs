@@ -156,7 +156,9 @@ const LOG_SET = `
 
 /* Nhật ký ngày, CỘNG DỒN — dùng khi đồng bộ. Hai máy cùng học một ngày thì
    số lượt ôn của cả hai phải cộng lại, không được bên nào đè bên nào.
-   Mục tiêu ngày thì khác: nó được chốt một lần, máy nào chốt trước thắng. */
+   Mục tiêu ngày thì khác: nó được chốt một lần và chỉ được hạ xuống (bản
+   cũ của app chốt "ôn hết", bản mới chia nợ ra nhiều ngày), nên giữ số nhỏ
+   nhất mà một máy nào đó đã chốt. */
 const LOG_ADD = `
   INSERT INTO study_log (day, reviews, correct, goal, done, learn)
   SELECT day, reviews, correct, goal, done, learn
@@ -166,7 +168,9 @@ const LOG_ADD = `
     correct = study_log.correct + EXCLUDED.correct,
     done    = study_log.done    + EXCLUDED.done,
     learn   = study_log.learn   + EXCLUDED.learn,
-    goal    = CASE WHEN study_log.goal > 0 THEN study_log.goal ELSE EXCLUDED.goal END`;
+    goal    = CASE WHEN study_log.goal > 0 AND EXCLUDED.goal > 0 THEN LEAST(study_log.goal, EXCLUDED.goal)
+                   WHEN study_log.goal > 0 THEN study_log.goal
+                   ELSE EXCLUDED.goal END`;
 
 function logRowsOf(log) {
   if (!log || typeof log !== "object") return [];
@@ -196,7 +200,7 @@ async function readRaw(req, limitBytes) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > limitBytes) { const e = new Error("Gói dữ liệu quá lớn"); e.status = 413; throw e; }
+    if (size > limitBytes) { const e = new Error("Payload too large"); e.status = 413; throw e; }
     chunks.push(c);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -205,7 +209,7 @@ async function readBody(req, limitBytes = 12 * 1024 * 1024) {
   const raw = await readRaw(req, limitBytes);
   if (!raw) return null;
   try { return JSON.parse(raw); }
-  catch { const e = new Error("Nội dung gửi lên không phải JSON hợp lệ"); e.status = 400; throw e; }
+  catch { const e = new Error("The request body is not valid JSON"); e.status = 400; throw e; }
 }
 
 /* ------------------------------------------------------------ migration */
@@ -317,7 +321,7 @@ async function replaceAll(c, body, reason) {
      Một payload thiếu mảng words sẽ quét sạch kho mà không hỏi han gì. Chuyện
      đó đã xảy ra. Muốn xoá hết thì phải nói thẳng bằng allowEmpty. */
   if (!words.length && before > 0 && body?.allowEmpty !== true) {
-    const err = new Error(`Từ chối: yêu cầu này sẽ xoá cả ${before} từ. Nếu thật sự muốn xoá hết, gửi kèm "allowEmpty": true.`);
+    const err = new Error(`Refused: this would delete all ${before} words. To really empty the vault, send "allowEmpty": true.`);
     err.status = 409;
     throw err;
   }
@@ -357,7 +361,7 @@ async function applySync(body) {
   const client = String(body?.client || "");
   const seq = Math.round(Number(body?.seq) || 0);
   if (!/^[a-z0-9-]{6,48}$/i.test(client) || seq < 1) {
-    const e = new Error("Thiếu client/seq hợp lệ"); e.status = 400; throw e;
+    const e = new Error("Missing a valid client/seq"); e.status = 400; throw e;
   }
   return tx(async (c) => {
     const prev = await lockRev(c);
@@ -441,9 +445,9 @@ function noteFail() {
 }
 
 function loginPage(res, msg, code = 200) {
-  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
-<title>Recall Vault — nhập mã truy cập</title>
+<title>Recall Vault — access code</title>
 <style>
   :root{--bg:#EDF0EF;--surface:#fff;--ink:#111A19;--ink-3:#566563;--line:#DCE3E1;--accent:#0F7A70;--bad:#B0402C}
   @media (prefers-color-scheme:dark){:root{--bg:#0E1413;--surface:#161E1D;--ink:#E8EFED;--ink-3:#9AAAA7;--line:#26302F;--accent:#3FBFAF;--bad:#E8806C}}
@@ -458,9 +462,9 @@ function loginPage(res, msg, code = 200) {
 </style></head><body>
 <form method="post" action="/login">
   <h1>Recall Vault</h1>
-  <p>Nhập mã truy cập. Mã nằm trong app trên máy tính: nút <b>Backup</b> → mục <b>Use on your phone</b>.</p>
+  <p>Enter the access code. Find it in the app on your computer: <b>Backup</b> → <b>Use on your phone</b>.</p>
   <input name="key" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required autofocus>
-  <button type="submit">Mở</button>
+  <button type="submit">Open</button>
   ${msg ? `<div class="err">${msg}</div>` : ""}
 </form></body></html>`;
   res.writeHead(code, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
@@ -508,7 +512,7 @@ async function serveFile(req, res, relPath) {
     res.end(req.method === "HEAD" ? undefined : body);
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Không tìm thấy: " + relPath);
+    res.end("Not found: " + relPath);
   }
 }
 
@@ -531,20 +535,20 @@ function makeHandler({ lan }) {
          chủ là từ chối. Host lạ (DNS rebinding: tên miền lạ trỏ về 127.0.0.1)
          cũng bị chặn. curl không gửi Origin nên vẫn dùng được bình thường. */
       if (!lan && !LOCAL_HOSTS.has(hostName(req.headers.host))) {
-        return json(res, 403, { error: "Host không hợp lệ cho cổng nội bộ" });
+        return json(res, 403, { error: "Host not allowed on the local port" });
       }
       const origin = req.headers.origin;
       if (writes && origin) {
         let oh = "";
         try { oh = new URL(origin).host; } catch { /* "null" hoặc rác */ }
-        if (oh !== String(req.headers.host || "")) return json(res, 403, { error: "Origin không hợp lệ" });
+        if (oh !== String(req.headers.host || "")) return json(res, 403, { error: "Origin not allowed" });
       }
 
       if (lan) {
         if (path === "/login" && req.method === "POST") {
-          if (tooManyFails()) return loginPage(res, "Sai quá nhiều lần. Đợi một phút rồi thử lại.", 429);
+          if (tooManyFails()) return loginPage(res, "Too many wrong tries. Wait a minute and try again.", 429);
           const form = new URLSearchParams(await readRaw(req, 4096));
-          if (!keyMatches(form.get("key"))) { noteFail(); return loginPage(res, "Mã không đúng.", 401); }
+          if (!keyMatches(form.get("key"))) { noteFail(); return loginPage(res, "That code is not right.", 401); }
           res.writeHead(303, {
             Location: "/",
             "Set-Cookie": `${COOKIE}=${normKey(form.get("key"))}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`,
@@ -552,7 +556,7 @@ function makeHandler({ lan }) {
           return res.end();
         }
         if (!keyMatches(cookieOf(req, COOKIE))) {
-          if (path.startsWith("/api/")) return json(res, 401, { error: "Cần mã truy cập — tải lại trang để nhập mã" });
+          if (path.startsWith("/api/")) return json(res, 401, { error: "Access code needed — reload the page to enter it" });
           return loginPage(res, "");
         }
       }
@@ -579,7 +583,7 @@ function makeHandler({ lan }) {
       const snapRestore = path.match(/^\/api\/snapshots\/(\d+)\/restore$/);
       if (snapRestore && req.method === "POST") {
         const r = await pool.query("SELECT payload FROM snapshots WHERE id=$1", [snapRestore[1]]);
-        if (!r.rowCount) return json(res, 404, { error: "Không có bản chụp id " + snapRestore[1] });
+        if (!r.rowCount) return json(res, 404, { error: "No snapshot with id " + snapRestore[1] });
         const out = await tx(async (c) => {
           const prev = await lockRev(c);
           const done = await replaceAll(c, Object.assign({}, r.rows[0].payload, { allowEmpty: true }), "before-restore");
@@ -612,7 +616,7 @@ function makeHandler({ lan }) {
             const prev = await lockRev(c);
             const forced = body?.force === true || url.searchParams.get("force") === "1";
             if (!forced && Number(body?.base) !== prev) {
-              const e = new Error("Dữ liệu trên server đã đổi (hoặc đây là bản app cũ) — tải lại trang rồi thử lại.");
+              const e = new Error("The data on the server has changed (or this is an old copy of the app) — reload the page and try again.");
               e.status = 409; throw e;
             }
             const done = await replaceAll(c, body, "before-replace");
@@ -620,7 +624,7 @@ function makeHandler({ lan }) {
           });
           return json(res, 200, Object.assign({ ok: true }, out));
         }
-        return json(res, 405, { error: "Chỉ nhận GET, PUT hoặc POST" });
+        return json(res, 405, { error: "Only GET, PUT or POST" });
       }
 
       // Sửa một từ mà không phải gửi lại cả kho — tiện khi thao tác bằng curl.
@@ -635,11 +639,11 @@ function makeHandler({ lan }) {
             if (r.rowCount) await bumpRev(c, prev);
             return r.rowCount;
           });
-          return json(res, n ? 200 : 404, n ? { ok: true, deleted: id } : { error: "Không có từ id " + id });
+          return json(res, n ? 200 : 404, n ? { ok: true, deleted: id } : { error: "No word with id " + id });
         }
         if (req.method === "GET") {
           const r = await pool.query(`SELECT ${COLS} FROM words WHERE id=$1`, [id]);
-          return json(res, r.rowCount ? 200 : 404, r.rowCount ? rowToWord(r.rows[0]) : { error: "Không có từ id " + id });
+          return json(res, r.rowCount ? 200 : 404, r.rowCount ? rowToWord(r.rows[0]) : { error: "No word with id " + id });
         }
       }
 

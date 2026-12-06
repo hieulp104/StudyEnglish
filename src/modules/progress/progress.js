@@ -28,7 +28,7 @@
         });
       })(i);
     }
-    buckets.push({ k: "Retired · đã thuộc", n: retiredWords().length, gold: true });
+    buckets.push({ k: "Retired", n: retiredWords().length, gold: true });
     var max = Math.max(1, Math.max.apply(null, buckets.map(function (b) { return b.n; })));
     $("#box-chart").innerHTML = buckets.map(function (b) {
       return '<div class="bar-line"><div class="lbl">' + esc(b.k) + '</div>' +
@@ -63,8 +63,8 @@
     var fc = [], fmax = 0;
     for (var f = 0; f < 30; f++) {
       var fk = dayOffsetKey(f);
-      // Từ đã rút không bao giờ đến hạn nữa — đếm vào là thổi phồng cột hôm nay.
-      var n = activeWords().filter(function (w) { return f === 0 ? w.due <= fk : w.due === fk; }).length;
+      // Từ đã rút chỉ góp mặt đúng ngày kiểm tra lại của nó (isDue lo cột hôm nay).
+      var n = state.words.filter(function (w) { return f === 0 ? isDue(w) : w.due === fk; }).length;
       fc.push({ k: fk, n: n, first: f === 0 });
       if (n > fmax) fmax = n;
     }

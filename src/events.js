@@ -15,7 +15,8 @@
 
   $("#voice-pick").addEventListener("change", function () {
     speech.current = speech.voices.filter(function (v) { return v.name === this.value; }.bind(this))[0] || null;
-    state.settings.voice = this.value; save();
+    // Đã tự tay chọn thì giữ đúng giọng này, không tự nâng lên giọng "tốt nhất" nữa
+    state.settings.voice = this.value; state.settings.voicePicked = true; save();
     speak("Recall vault", null);
   });
 
@@ -63,7 +64,7 @@
       function () {
         fetch(API + "/access", { method: "POST" }).then(readJSON).then(function (a) {
           showAccess(a); toast("New code ready");
-        }, function (err) { toast("Không đổi được mã: " + err.message); });
+        }, function (err) { toast("Couldn't make a new code: " + err.message); });
       }
     );
   });
@@ -126,8 +127,12 @@
     var due = dueWords();
     var pool = due.length ? due : activeWords();
     if (!pool.length) { toast("Add a word first"); return; }
+    // Phiên không dài quá phần còn lại của kế hoạch ngày; xong kế hoạch thì
+    // vẫn cho ôn tiếp, chỉ nói rõ đó là phần làm thêm.
+    var left = planLeft();
     if (!due.length) toast("Nothing due — reviewing ahead of schedule");
-    startSession(mode, { pool: pool, limit: 20, capNew: true, dir: $("#dir-pick").value || "en-vi" });
+    else if (!left) toast("Today's plan is done — this one is extra");
+    startSession(mode, { pool: pool, limit: left ? Math.min(20, left) : 20, capNew: true, dir: $("#dir-pick").value || "en-vi" });
   }
   $("#topic-chips").addEventListener("click", function (e) {
     var b = e.target.closest("[data-topic]"); if (!b) return;

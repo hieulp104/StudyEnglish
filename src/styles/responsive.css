@@ -107,6 +107,10 @@
 
   .focus{grid-template-columns:minmax(0,1fr);padding:24px}
   .focus-num{font-size:52px}
+  /* Vòng + số đứng một hàng, câu giải thích xuống hàng riêng cho đủ rộng —
+     kẹp bên cạnh số thì nó cao tới 4 dòng. */
+  .focus-due{flex-wrap:wrap;align-items:center;row-gap:12px}
+  .focus-cap{flex-basis:100%;max-width:none}
   .focus-actions{min-width:0}
   .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
 

@@ -7,8 +7,9 @@
       if (pos && w.pos !== pos) return false;
       // Từ đã rút không nằm trong danh sách thường — phải chọn đúng bộ lọc
       // "Retired" mới thấy, nếu không chúng sẽ làm nhiễu mọi con số.
+      // Riêng bộ lọc "Due" có cả từ đã rút đang tới kỳ kiểm tra lại.
       if (flag === "retired") { if (!w.retired) return false; }
-      else if (w.retired) return false;
+      else if (w.retired && !(flag === "due" && isDue(w))) return false;
       if (flag === "due" && !isDue(w)) return false;
       if (flag === "fav" && !w.fav) return false;
       if (flag === "hard" && !w.hard) return false;
@@ -55,7 +56,7 @@
         '<div class="row-pos"><span class="pos">' + esc(w.pos) + "</span></div>" +
         '<div class="row-box">' + pips(w.level, w.reps) + "</div>" +
         '<div class="row-due' + (isDue(w) ? " is-due" : "") + '">' + dueLabel(w) +
-          (isLeech(w) ? '<div><span class="pill pill-leech">quên ' + w.lapses + " lần</span></div>" : "") + "</div>" +
+          (isLeech(w) ? '<div><span class="pill pill-leech">forgot ' + w.lapses + "×</span></div>" : "") + "</div>" +
         '<div class="row-acts">' +
           '<button class="icon-btn speak-btn" data-act="speak" title="Pronounce">' + ICON.speak + "</button>" +
           '<button class="icon-btn' + (w.fav ? " is-on" : "") + '" data-act="fav" title="Favourite" aria-pressed="' + !!w.fav + '">' + ICON.star + "</button>" +

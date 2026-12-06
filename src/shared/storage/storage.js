@@ -10,6 +10,7 @@
   }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function dayOffsetKey(n) { var d = new Date(); d.setDate(d.getDate() + n); return todayKey(d); }
+  function addDaysKey(key, n) { var d = new Date(key + "T00:00:00"); d.setDate(d.getDate() + n); return todayKey(d); }
   function daysBetween(aKey, bKey) {
     var a = new Date(aKey + "T00:00:00"), b = new Date(bKey + "T00:00:00");
     return Math.round((a - b) / 86400000);
@@ -54,13 +55,13 @@
     if (!el) return;
     var n = status === "offline" ? pendingCount() : 0;
     var map = {
-      server:  ["Postgres", "ok",   "Đang lưu vào Postgres qua Docker"],
-      saving:  ["Saving…",  "busy", "Đang ghi xuống Postgres"],
+      server:  ["Postgres", "ok",   "Saved to Postgres (Docker)"],
+      saving:  ["Saving…",  "busy", "Writing to Postgres…"],
       offline: ["Offline",  "bad",  n
-        ? "Mất kết nối tới server — " + n + " thay đổi đang được giữ trong trình duyệt và sẽ tự gửi khi server chạy lại"
-        : "Mất kết nối tới server — đang thử lại"],
-      error:   ["Not saved", "bad", "Server từ chối lượt ghi — thay đổi vẫn được giữ trong trình duyệt"],
-      local:   ["Browser",  "warn", "Đang lưu trong trình duyệt này. Bật Docker để dùng Postgres."]
+        ? "Server unreachable — " + n + (n === 1 ? " change is" : " changes are") + " kept in this browser and will be sent when it's back"
+        : "Server unreachable — retrying"],
+      error:   ["Not saved", "bad", "The server refused the save — your changes are still kept in this browser"],
+      local:   ["Browser",  "warn", "Saved in this browser only. Start Docker to use Postgres."]
     };
     var m = map[status] || map.local;
     el.textContent = m[0];
@@ -149,7 +150,9 @@
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
   /* Phần nhật ký máy này có mà server (theo base) chưa có. Số lượt chỉ tăng,
-     nên phần chênh luôn ≥ 0 và server chỉ việc cộng vào. */
+     nên phần chênh luôn ≥ 0 và server chỉ việc cộng vào.
+     Mục tiêu ngày thì chỉ được HẠ (xem dayGoal): gửi khi server chưa có, hoặc
+     khi máy này chốt thấp hơn — server giữ số nhỏ nhất. */
   function logDelta(e, o) {
     e = e || {}; o = o || {};
     var d = {
@@ -157,7 +160,7 @@
       correct: Math.max(0, (e.correct || 0) - (o.correct || 0)),
       done:    Math.max(0, (e.done || 0) - (o.done || 0)),
       learn:   Math.max(0, (e.learn || 0) - (o.learn || 0)),
-      goal:    !o.goal && e.goal ? e.goal : 0
+      goal:    e.goal && (!o.goal || e.goal < o.goal) ? e.goal : 0
     };
     return d.reviews || d.correct || d.done || d.learn || d.goal ? d : null;
   }
@@ -225,7 +228,7 @@
         o.correct = (o.correct || 0) + x.correct;
         o.done = (o.done || 0) + x.done;
         o.learn = (o.learn || 0) + x.learn;
-        if (x.goal && !o.goal) o.goal = x.goal;
+        if (x.goal && (!o.goal || x.goal < o.goal)) o.goal = x.goal;
       });
       if (b.best > sync.baseBest) sync.baseBest = b.best;
     }
@@ -310,10 +313,12 @@
       var r = rlog[d], mine = logDelta(state.log[d], sync.baseLog[d]);
       if (!r && !mine) { if (state.log[d]) changed = true; return; }
       r = r || {}; mine = mine || {};
+      var goal = r.goal || 0;   // mục tiêu: lấy số nhỏ nhất đã chốt (xem logDelta)
+      if (mine.goal && (!goal || mine.goal < goal)) goal = mine.goal;
       var e = {
         reviews: (r.reviews || 0) + (mine.reviews || 0),
         correct: (r.correct || 0) + (mine.correct || 0),
-        goal: r.goal || mine.goal || 0,
+        goal: goal,
         done: (r.done || 0) + (mine.done || 0),
         learn: (r.learn || 0) + (mine.learn || 0)
       };
@@ -357,7 +362,7 @@
     return fetchT(API + "/state" + (since != null ? "?since=" + since : ""), { headers: { Accept: "application/json" }, cache: "no-store" }, 8000)
       .then(readJSON)
       .then(function (data) {
-        if (!data || (!data.same && !Array.isArray(data.words))) throw new Error("Dữ liệu trả về sai định dạng");
+        if (!data || (!data.same && !Array.isArray(data.words))) throw new Error("Unexpected reply from the server");
         return data;
       });
   }
@@ -420,7 +425,7 @@
   /* Gửi nốt mọi thứ đang chờ, một lượt. Dùng trước những thao tác cần server
      có đủ dữ liệu (khôi phục ảnh chụp). */
   function flushPending() {
-    if (sync.busy || sync.paused) return Promise.reject(new Error("đang lưu dở, thử lại sau giây lát"));
+    if (sync.busy || sync.paused) return Promise.reject(new Error("still saving — try again in a moment"));
     clearTimeout(sync.timer); sync.timer = null;
     stageBatch();
     return sync.outbox ? sendOutbox().then(function () { stageBatch(); return sync.outbox ? sendOutbox() : null; }) : Promise.resolve();
@@ -436,7 +441,7 @@
     sync.retryMs = 0;
     if (!sync.offline) return;
     sync.offline = false;
-    toast("Đã kết nối lại server");
+    toast("Back online — server reconnected");
   }
 
   function syncFailed(err) {
@@ -445,14 +450,14 @@
       // Cổng điện thoại: mã truy cập đã đổi hoặc cookie hết hạn.
       sync.offline = true;
       setBackendBadge("offline");
-      toast("Cần nhập lại mã truy cập — tải lại trang");
+      toast("Access code needed again — reload the page");
       return;
     }
     if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
       // Server từ chối hẳn — thử lại y nguyên cũng vô ích. Giữ gói lại (không
       // bỏ dữ liệu), báo rõ, đợi thao tác sau hoặc lần tải trang sau.
       setBackendBadge("error");
-      if (Date.now() - sync.lastToast > 8000) { sync.lastToast = Date.now(); toast("Server từ chối lưu: " + err.message); }
+      if (Date.now() - sync.lastToast > 8000) { sync.lastToast = Date.now(); toast("Server refused the save: " + err.message); }
       return;
     }
     // Mất mạng / server sập: thử lại giãn dần 3s → 6s → … → 60s.
@@ -461,7 +466,7 @@
     setBackendBadge("offline");
     if (!wasOffline && (sync.outbox || buildBatch()) && Date.now() - sync.lastToast > 8000) {
       sync.lastToast = Date.now();
-      toast("Mất kết nối server — bài ôn vẫn được giữ trong trình duyệt và sẽ tự gửi lại");
+      toast("Server unreachable — your reviews are kept in this browser and will be sent later");
     }
     sync.retryMs = Math.min(60000, sync.retryMs ? sync.retryMs * 2 : 3000);
     clearTimeout(sync.timer);
@@ -547,12 +552,14 @@
       var reset = m && data.rev < sync.rev;
       if (reset) { sync.base = {}; sync.baseLog = {}; sync.baseBest = 0; sync.outbox = null; sync.replace = false; }
       var changed = m ? mergeRemote(data) : (adoptRemote(data), true);
-      if (reset && state.words.length) toast("Server vừa được tạo lại — đưa " + state.words.length + " từ từ bản sao trong trình duyệt lên lại");
+      if (reset && state.words.length) toast("The server was reset — uploading your " + state.words.length + " words from this browser");
       sync.paused = false;
       persistMirror();
       setBackendBadge("server");
       // Có thay đổi chưa gửi (từ lần offline trước) → gửi ngay.
       setTimeout(kick, 0);
+      // Đợi app vẽ xong rồi mới hỏi về dữ liệu offline của bản cũ (backup.js).
+      setTimeout(offerLegacyMerge, 1200);
       return { changed: changed, needsSeed: !data.words.length && !data.rev && !state.words.length };
     }, function () {
       sync.paused = false;
@@ -561,7 +568,7 @@
       sync.offline = true;
       sync.wantPull = true;
       setBackendBadge("offline");
-      toast(m ? "Không tới được server — đang học bằng bản sao trong trình duyệt" : "Không tới được server — đang thử kết nối lại");
+      toast(m ? "Can't reach the server — studying from this browser's copy" : "Can't reach the server — trying again");
       sync.retryMs = 3000;
       sync.timer = setTimeout(kick, sync.retryMs);
       return { changed: false, needsSeed: false };
@@ -592,6 +599,15 @@
   }
 
   function normalise(w) {
+    var retired = !!w.retired, interval = w.interval || 0, due = w.due || todayKey();
+    /* Từ rút theo luật cũ thì bị rút vĩnh viễn, hạn còn để ở mức ~1 tháng.
+       Giờ từ rút có kỳ kiểm tra lại (srs.js, RECHECK_FIRST): hẹn tính từ lần
+       ôn cuối. Chỉ phụ thuộc dữ liệu của chính từ đó, nên máy nào chuyển
+       cũng ra cùng một kết quả. */
+    if (retired && interval < RECHECK_FIRST) {
+      interval = RECHECK_FIRST;
+      due = addDaysKey(w.lastReview || w.addedAt || due, RECHECK_FIRST);
+    }
     return {
       id: w.id || uid(),
       word: (w.word || "").trim(),
@@ -605,12 +621,12 @@
       tags: Array.isArray(w.tags) ? w.tags : String(w.tags || "").split(",").map(function (t) { return t.trim(); }).filter(Boolean),
       level: w.level || 1,
       ease: w.ease || 2.5,
-      interval: w.interval || 0,
-      due: w.due || todayKey(),
+      interval: interval,
+      due: due,
       reps: w.reps || 0,
       lapses: w.lapses || 0,
       easyStreak: w.easyStreak || 0,
-      retired: !!w.retired,
+      retired: retired,
       fav: !!w.fav,
       hard: !!w.hard,
       addedAt: w.addedAt || todayKey(),

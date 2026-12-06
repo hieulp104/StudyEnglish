@@ -20,7 +20,8 @@
   }
 
   function renderChrome() {
-    var d = dueWords().length;
+    // Huy hiệu trên menu = phần việc còn lại hôm nay, khớp số lớn ở Today
+    var d = planLeft();
     countTo($("#nav-due"), d);
     $("#nav-due").classList.toggle("is-hot", d > 0);
     countTo($("#nav-total"), state.words.length);

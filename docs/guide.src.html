@@ -127,9 +127,9 @@ li::marker{color:var(--ink-3)}
   <div class="card lift">
     <h3>Mở app lên</h3>
     <p><strong>Cách chính — có database:</strong></p>
-<pre><code>cd E:\HocTiengAnh
+<pre><code>cd E:\APROJECT\StudyEnglish
 docker compose up -d</code></pre>
-    <p>Rồi mở <strong>http://localhost:3100</strong>, hoặc nhấn đôi lối tắt <code>Recall Vault.lnk</code>.</p>
+    <p>Rồi mở <strong>http://localhost:3100</strong>, hoặc nhấn đôi lối tắt <code>Recall Vault.lnk</code>. Trên điện thoại thì xem mục <a href="#phone">Dùng trên điện thoại</a>.</p>
     <p class="sub">Cách dự phòng khi không muốn bật Docker: nhấn đôi <code>recall-vault-local.html</code>. App vẫn chạy đủ chức năng nhưng lưu trong trình duyệt.</p>
   </div>
 
@@ -138,8 +138,8 @@ docker compose up -d</code></pre>
 
   <ol class="steps">
     <li>
-      <strong>Nhìn con số xanh to ở giữa màn hình.</strong> Đó là số từ đến hạn ôn hôm nay.
-      App đã nạp sẵn 133 từ chủ đề Technology và <em>cố tình</em> chỉ đưa ra 9 từ mỗi ngày,
+      <strong>Nhìn con số xanh to ở giữa màn hình.</strong> Đó là số từ còn lại trong kế hoạch hôm nay.
+      App đã nạp sẵn 133 từ chủ đề Technology và <em>cố tình</em> chỉ đưa ra 9 từ mới mỗi buổi,
       nên đừng lo vì sao ít.
     </li>
     <li>
@@ -169,7 +169,7 @@ docker compose up -d</code></pre>
   </ol>
 
   <div class="note">
-    <p><strong>Việc duy nhất bạn cần làm mỗi ngày:</strong> mở app, làm hết số từ <em>Due today</em>, rồi đóng lại.
+    <p><strong>Việc duy nhất bạn cần làm mỗi ngày:</strong> mở app, làm hết con số to (kế hoạch hôm nay), rồi đóng lại.
     Mọi thứ khác trong app đều là tuỳ chọn.</p>
   </div>
 
@@ -194,19 +194,23 @@ docker compose up -d</code></pre>
       </tr>
       <tr>
         <td><strong>“Tôi quên mất mấy hôm thì sao?”</strong></td>
-        <td>Không mất gì cả. Từ đến hạn cứ nằm đó chờ, chỉ là dồn lại nhiều hơn.
-        Streak về 0 nhưng kho từ nguyên vẹn. Cứ mở lên học tiếp bình thường.</td>
+        <td>Không mất gì cả. Từ đến hạn cứ nằm đó chờ. Nợ dồn nhiều thì app <strong>chia ra</strong>:
+        mỗi ngày tối đa 35 lượt ôn, từ <em>sắp quên</em> đi trước, phần còn lại dời sang những ngày sau
+        (dòng chữ cạnh con số to cho biết mấy ngày thì hết nợ). Từ mới tạm dừng cho tới khi nợ còn dưới 30.
+        Ôn trễ mà vẫn nhớ thì từ đó được giãn xa hơn bình thường. Streak về 0 nhưng kho từ nguyên vẹn.</td>
       </tr>
       <tr>
         <td><strong>“Từ này tôi biết rồi, không muốn học nữa.”</strong></td>
         <td>Vào trang <strong>Vocabulary</strong>, tìm từ đó, bấm biểu tượng <strong>thùng rác</strong>.
-        Hoặc cứ bấm <span class="grade g-easy">Easy</span> vài lần, nó sẽ tự giãn ra hàng tháng và
-        gần như không làm phiền bạn nữa.</td>
+        Hoặc bấm <span class="grade g-easy">Easy</span> ba lần liền: từ được <strong>rút</strong> khỏi vòng ôn,
+        chỉ quay lại một lần sau 3 tháng để kiểm tra. Còn nhớ thì rút tiếp (lần sau 6 tháng, rồi 1 năm),
+        quên thì về ôn lại.</td>
       </tr>
       <tr>
         <td><strong>“Xoá nhầm thì lấy lại được không?”</strong></td>
-        <td>Không. Không có nút hoàn tác. Đó là lý do nên thỉnh thoảng vào
-        <strong>Backup → Copy JSON</strong> cất một bản.</td>
+        <td>Được, nếu đang dùng Postgres. Server tự chụp lại cả kho trước mỗi lần xoá từ, trước khi
+        thay cả kho, và mỗi ngày một bản. Vào <strong>Backup → Server snapshots</strong>, bấm
+        <strong>Restore</strong> ở bản trước lúc xoá. Thỉnh thoảng vẫn nên <strong>Download .json</strong> cất một bản riêng.</td>
       </tr>
     </tbody>
   </table>
@@ -245,8 +249,19 @@ docker compose up -d</code></pre>
     <div class="page-top"><span class="page-n">01</span><b>Today</b><span>Mở app ra là vào đây. Trả lời một câu: hôm nay phải học gì.</span></div>
     <div class="page-body">
       <h3>Khối lớn ở trên</h3>
-      <p>Con số to màu xanh là <strong>số từ đến hạn ôn hôm nay</strong>. Bên dưới là các nhãn nhỏ tách con số đó ra: bao nhiêu từ chưa học lần nào, bao nhiêu từ đang quay lại, bao nhiêu từ bạn đánh dấu khó.</p>
-      <p>Ba nút bên phải mở thẳng phiên ôn với đúng số từ đó:</p>
+      <p>Con số to màu xanh là <strong>số từ còn lại trong kế hoạch hôm nay</strong>. Kế hoạch được chốt lúc bạn mở app trong ngày: mọi từ đến hạn, cộng tối đa 9 từ mới — nhưng không quá 35 lượt ôn. Nghỉ lâu quay lại với cả trăm từ quá hạn thì hôm nay chỉ nhận 35, phần còn lại được dời sang những ngày sau, và dòng chữ bên cạnh nói rõ mấy ngày thì hết. Vòng tròn nhỏ là phần kế hoạch đã xong; nó chỉ tiến, không bao giờ lùi.</p>
+      <p>Các nhãn bên dưới chia <em>toàn bộ</em> số từ đang đến hạn thành từng nhóm rời nhau — mỗi từ chỉ nằm trong một nhãn:</p>
+      <table class="tbl">
+        <tbody>
+          <tr><td><strong>overdue</strong></td><td>Lẽ ra phải ôn từ những ngày trước.</td></tr>
+          <tr><td><strong>due today</strong></td><td>Đến hạn đúng hôm nay.</td></tr>
+          <tr><td><strong>relearning</strong></td><td>Vừa bấm Again, đang học lại.</td></tr>
+          <tr><td><strong>mastered · re-check</strong></td><td>Từ đã rút, tới kỳ kiểm tra lại.</td></tr>
+          <tr><td><strong>new</strong> / <strong>new · on hold</strong></td><td>Từ chưa học. Mỗi buổi chỉ đưa ra 9 từ; khi còn từ 30 lượt ôn trở lên đang chờ thì tạm dừng hẳn.</td></tr>
+          <tr><td><strong>+N beyond today's plan</strong></td><td>Bạn đã làm vượt kế hoạch.</td></tr>
+        </tbody>
+      </table>
+      <p>Ba nút bên phải mở phiên ôn với phần còn lại của kế hoạch (mỗi phiên tối đa 20 từ). Xong kế hoạch rồi vẫn bấm được — app chỉ báo đó là phần làm thêm:</p>
       <ul>
         <li><strong>Start flashcards</strong> — thẻ lật, bạn tự chấm. Dùng cái này hằng ngày.</li>
         <li><strong>Quiz me instead</strong> — trắc nghiệm và điền từ.</li>
@@ -318,8 +333,17 @@ docker compose up -d</code></pre>
       </div>
       <p>Trả lời đúng sẽ có huy hiệu <code>Box 2 → 3</code> bay lên. Sai thì hiện <code>Back to box 1</code> màu đỏ.</p>
 
+      <h3>Luyện phát âm</h3>
+      <p>Trên thẻ có nút <strong>micro</strong> (phím <kbd>R</kbd>). Bấm, nói từ đó, app chấm <strong>từng âm</strong> theo phiên âm IPA: âm nào đúng, âm nào nghe giống âm khác, âm nào bị nuốt mất — kèm cách đọc so với âm tiếng Việt. Có nút nghe lại giọng mình và nghe xen kẽ với giọng mẫu.</p>
+      <ul>
+        <li>Từ mới thì khung "nói theo" mở sẵn ngay khi gặp lần đầu — lúc đó sửa phát âm rẻ nhất.</li>
+        <li>Lần đầu dùng, app hỏi tải bộ chấm (khoảng 130 MB, một lần duy nhất). Sau đó chấm ngay trong máy, không cần mạng, <strong>giọng bạn không gửi đi đâu cả</strong>.</li>
+        <li>Trình duyệt chỉ cho dùng micro ở <code>localhost</code> hoặc <code>https</code>. Mở trên điện thoại qua <code>http://IP:3101</code> thì micro bị chặn; khung luyện nói sẽ hiện cách bật trong Chrome.</li>
+        <li>Muốn tra một âm cụ thể: trang <strong>Sounds</strong> (mục Help) có bảng 44 âm, ví dụ và cách đọc từng âm.</li>
+      </ul>
+
       <h3>Màn hình tổng kết</h3>
-      <p>Hết phiên, app hiện phần trăm nhớ đúng ngay lần đầu, số từ đã ôn, số từ lên hộp, số từ rơi về hộp 1, và còn bao nhiêu từ đến hạn trong ngày.</p>
+      <p>Hết phiên, app hiện phần trăm nhớ đúng (không tính lần đầu gặp từ mới — chưa thấy bao giờ thì chưa có gì để nhớ), số từ đã ôn, số từ lên hộp, số từ rơi về hộp 1, và kế hoạch hôm nay còn bao nhiêu.</p>
     </div>
   </div>
 
@@ -333,7 +357,7 @@ docker compose up -d</code></pre>
       <ul>
         <li><strong>All topics</strong> — lọc theo chủ đề, kèm số lượng từng nhóm</li>
         <li><strong>All types</strong> — lọc theo loại từ</li>
-        <li><strong>Everything</strong> — <em>Due today</em> · <em>Favourites</em> · <em>Marked hard</em> · <em>Never reviewed</em></li>
+        <li><strong>Everything</strong> — <em>Due today</em> · <em>Favourites</em> · <em>Marked hard</em> · <em>Never reviewed</em> · <em>Retired</em> (từ đã rút chỉ hiện ở đây, và ở <em>Due today</em> khi tới kỳ kiểm tra)</li>
         <li><strong>Newest first</strong> — sắp xếp: mới nhất, A→Z, Z→A, ít thuộc nhất, sắp đến hạn nhất</li>
       </ul>
       <p class="sub">Tiêu đề cột <strong>Word</strong>, <strong>Box</strong>, <strong>Next review</strong> bấm được để sắp xếp nhanh.</p>
@@ -345,7 +369,7 @@ docker compose up -d</code></pre>
           <tr><td><strong>Meaning</strong></td><td>Nghĩa tiếng Việt ở trên, nghĩa tiếng Anh mờ hơn ở dưới</td></tr>
           <tr><td><strong>Type</strong></td><td>Loại từ</td></tr>
           <tr><td><strong>Box</strong></td><td>Năm vạch nhỏ = hộp hiện tại. Đủ 5 vạch và chuyển vàng là đã thuộc.</td></tr>
-          <tr><td><strong>Next review</strong></td><td><code>new</code>, <code>due now</code>, <code>tomorrow</code>, hoặc <code>in 2w</code></td></tr>
+          <tr><td><strong>Next review</strong></td><td><code>new</code>, <code>due now</code>, <code>tomorrow</code>, <code>in 2w</code>; từ đã rút là <code>retired</code>, tới kỳ kiểm tra thì <code>re-check</code>. Nhãn đỏ <code>forgot 4×</code> là từ hay quên — sửa nó, thêm một cái móc vào ô Note.</td></tr>
         </tbody>
       </table>
 
@@ -386,7 +410,7 @@ docker compose up -d</code></pre>
   <h2>Thanh bên trái</h2>
   <p>Ngoài bốn mục điều hướng, phía dưới còn ba thứ:</p>
   <ul>
-    <li><strong>Voice</strong> — chọn giọng đọc, Mỹ hoặc Anh, tuỳ giọng máy bạn cài sẵn.</li>
+    <li><strong>Voice</strong> — chọn giọng đọc. Nhóm <em>Natural</em> (Edge: Aria, Jenny…; Chrome: Google; Mac/iPhone: bản Enhanced) nghe như người thật và được chọn sẵn; nhóm <em>Standard</em> là giọng cài sẵn của Windows như David, đọc như máy. Tự chọn một giọng thì app giữ đúng giọng đó. Giọng qua mạng (Online, Google) mà mất mạng thì app tự đọc lại bằng giọng cài sẵn.</li>
     <li><strong>Data</strong> — cho biết dữ liệu đang được ghi vào đâu. Xem bảng dưới.</li>
     <li><strong>Dark / Light</strong> và <strong>biểu tượng ổ đĩa</strong> mở hộp Backup.</li>
   </ul>
@@ -396,19 +420,31 @@ docker compose up -d</code></pre>
     <tbody>
       <tr><td><span class="dot d-ok"></span><strong>Postgres</strong></td><td>Đang ghi vào database trong Docker. Đổi trình duyệt vẫn thấy dữ liệu.</td></tr>
       <tr><td><span class="dot d-warn"></span><strong>Browser</strong></td><td>Đang mở bằng file, dữ liệu nằm trong <code>localStorage</code> của đúng trình duyệt này.</td></tr>
-      <tr><td><span class="dot d-bad"></span><strong>Offline</strong></td><td>Mất kết nối tới server. Kiểm tra Docker còn chạy không.</td></tr>
+      <tr><td><span class="dot d-bad"></span><strong>Offline</strong></td><td>Mất kết nối tới server. Cứ học tiếp: mọi lượt chấm được giữ trong trình duyệt và tự gửi lên khi server chạy lại. Kiểm tra Docker còn chạy không.</td></tr>
     </tbody>
   </table>
 
-  <h2>Hộp Backup — sáu nút</h2>
+  <h2>Hộp Backup</h2>
   <ul>
-    <li><strong>Copy JSON</strong> — chép toàn bộ kho từ và lịch sử. Dán vào file text cất đi.</li>
-    <li><strong>Choose File</strong> — chọn file JSON để nhập</li>
-    <li><strong>Merge into vault</strong> — nhập thêm, giữ nguyên từ đang có, chỉ thêm từ chưa trùng</li>
-    <li><strong>Replace everything</strong> — ghi đè toàn bộ bằng bản sao lưu</li>
-    <li><strong>Delete every word</strong> (đỏ) — xoá sạch kho, bắt đầu lại từ con số không</li>
+    <li><strong>Download .json</strong> / <strong>Copy</strong> — tải về hoặc chép toàn bộ kho từ và lịch sử để cất đi.</li>
+    <li><strong>Import</strong> — dán bản sao lưu hoặc chọn file, rồi:
+      <strong>Merge into vault</strong> (giữ từ đang có, chỉ thêm từ chưa trùng; gộp cùng một file hai lần cũng không nhân đôi lịch sử) hoặc
+      <strong>Replace everything</strong> (thay cả kho).</li>
+    <li><strong>Server snapshots</strong> — các bản server tự chụp trước khi xoá từ, trước khi thay cả kho, và mỗi ngày một bản (giữ 20 bản). <strong>Restore</strong> đưa kho về đúng bản đó; kho hiện tại được chụp lại trước, nên khôi phục nhầm cũng quay lại được.</li>
+    <li><strong>Use on your phone</strong> — địa chỉ và mã truy cập cho điện thoại. <strong>New code</strong> đổi mã; máy đã đăng nhập bằng mã cũ sẽ phải nhập lại.</li>
+    <li><strong>Delete every word</strong> (đỏ) — xoá sạch kho, bắt đầu lại từ con số không. <strong>Delete retired</strong> chỉ xoá các từ đã rút.</li>
     <li><strong>Load the Technology deck</strong> (xanh) — nạp lại 133 từ chủ đề Technology, rải 9 từ mỗi ngày trong 15 ngày</li>
   </ul>
+
+  <h2 id="phone">Dùng trên điện thoại và nhiều máy</h2>
+  <ol class="steps">
+    <li><strong>Điện thoại và máy tính chung một mạng Wi&#8209;Fi.</strong></li>
+    <li><strong>Trên máy tính, mở Backup → Use on your phone.</strong> Ở đó có địa chỉ dạng <code>http://192.168.x.x:3101</code> (gõ <code>ipconfig</code> trong cmd để xem IP) và một mã truy cập.</li>
+    <li><strong>Trên điện thoại, mở địa chỉ đó và nhập mã một lần.</strong> Điện thoại nhớ mã; sai quá 8 lần trong một phút thì phải đợi.</li>
+  </ol>
+  <p>Cổng 3101 là cổng duy nhất mở ra mạng LAN, và luôn đòi mã. Cổng 3100 và Postgres chỉ máy tính này vào được.</p>
+  <p><strong>Học trên nhiều máy cùng lúc không ghi đè nhau.</strong> Mỗi máy chỉ gửi đúng phần mình thay đổi — từ vừa chấm, từ vừa thêm hay xoá, số lượt ôn trong ngày — nên máy tính chấm thẻ không xoá mất từ điện thoại vừa thêm. Máy khác tự cập nhật khi bạn quay lại tab và mỗi phút một lần. Tab mở từ hôm trước cũng không đè được dữ liệu mới.</p>
+  <p class="sub">Bản cũ của app có lúc lặng lẽ lưu bài ôn vào trình duyệt khi không tới được server và không bao giờ gửi lên. Nếu trình duyệt còn giữ phần đó, app sẽ hỏi một lần <em>Merge study data saved offline?</em> — bấm <strong>Merge</strong> để lấy lại; app chỉ giữ tiến độ mới hơn và không xoá gì.</p>
 
   <h2>Hộp Leitner: vì sao hôm nay ôn, mai không phải ôn</h2>
   <p>Mỗi từ nằm trong một hộp từ 1 đến 5. Hộp quyết định bao lâu nữa từ đó quay lại. Càng nhớ được nhiều lần thì trí nhớ càng phai chậm, nên lần kiểm tra sau có thể lùi xa hơn.</p>
@@ -423,6 +459,8 @@ docker compose up -d</code></pre>
 
   <p>Trả lời sai đưa từ <strong>về thẳng hộp 1</strong>, không giảm dần từng bậc. Nghe có vẻ nghiệt, nhưng cho điểm một phần chính là cách những từ khó sống sót hàng tháng trong kho mà không bao giờ thuộc.</p>
   <p>Mỗi từ còn có hệ số riêng gọi là <em>ease</em>, chạy từ 1.3 đến 3.0. Từ nào bạn thấy dễ thì giãn nhanh hơn; từ nào hay vấp thì dù cùng hộp vẫn bị giữ sát hơn. Qua hộp 5 không còn hộp nào lớn hơn, khoảng cách tự nhân với hệ số này.</p>
+  <p><strong>Ôn trễ mà vẫn nhớ thì được tính công.</strong> Hẹn 4 ngày mà 20 ngày sau mới ôn, vẫn nhớ đúng — nghĩa là trí nhớ đã giữ được 20 ngày, không phải 4. App cộng thêm một phần số ngày trễ vào khoảng cách lần sau (Hard ¼, Good ½, Easy cả), và hộp nhảy lên theo nếu cần. Nút chấm luôn ghi sẵn khoảng cách đã tính cả phần này.</p>
+  <p><strong>Ba lần Easy liên tiếp thì từ được rút</strong> khỏi vòng ôn hằng ngày — nhưng không phải vĩnh viễn. Sau 3 tháng nó quay lại một lần để kiểm tra: còn nhớ thì rút tiếp, kỳ sau 6 tháng rồi 1 năm; phải nghĩ lâu hay quên thì quay về vòng ôn.</p>
 
   <h2>Phím tắt</h2>
   <div class="scroll">
@@ -432,6 +470,7 @@ docker compose up -d</code></pre>
       <tr><td><kbd>Space</kbd></td><td>Lật thẻ</td></tr>
       <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Chấm điểm, hoặc chọn đáp án trắc nghiệm</td></tr>
       <tr><td><kbd>S</kbd></td><td>Phát âm từ đang hiện</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Nói thử và chấm phát âm / dừng ghi âm</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Sang câu tiếp theo</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Thoát phiên ôn</td></tr>
     </tbody>
@@ -441,10 +480,10 @@ docker compose up -d</code></pre>
   <h2>Nếp học đề xuất</h2>
   <p>Mười phút mỗi ngày ăn đứt hai tiếng mỗi chủ nhật. Cơ chế giãn cách chỉ phát huy tác dụng khi bạn quay lại đều.</p>
   <ol class="steps">
-    <li><strong>Mở app, làm hết số từ Due today.</strong> Thường 5–15 phút. Đây là việc bắt buộc, phần còn lại tuỳ hứng.</li>
+    <li><strong>Mở app, làm hết kế hoạch hôm nay</strong> (con số to ở Today). Thường 5–15 phút. Đây là việc bắt buộc, phần còn lại tuỳ hứng.</li>
     <li><strong>Thêm 3–5 từ mới gặp trong ngày.</strong> Từ trong phim, trong bài đọc, trong email — nhớ lâu hơn từ chép trong danh sách 500 từ.</li>
     <li><strong>Mỗi tuần một lần, lọc "Marked hard"</strong> rồi ôn riêng nhóm đó bằng chế độ Listening.</li>
-    <li><strong>Mỗi tháng một lần, Backup → Copy JSON</strong> và cất một bản.</li>
+    <li><strong>Mỗi tháng một lần, Backup → Download .json</strong> và cất một bản ngoài máy.</li>
   </ol>
   <p>Đừng nhồi quá nhiều từ một lúc. Thêm 50 từ hôm nay thì bốn ngày nữa có 50 từ đến hạn cùng buổi, và bạn sẽ bỏ cuộc. Biểu đồ <em>Coming due</em> ở trang Progress cho bạn thấy trước ngày nào sắp dồn.</p>
 

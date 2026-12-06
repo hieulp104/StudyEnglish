@@ -12,7 +12,9 @@
   }
   function scopePool() {
     var scope = $("#scope-pick").value, tag = $("#tag-pick").value;
-    var pool = activeWords().filter(function (w) {
+    var pool = state.words.filter(function (w) {
+      // Từ đã rút chỉ vào phiên khi tới kỳ kiểm tra lại
+      if (w.retired && !isDue(w)) return false;
       if (tag && w.tags.indexOf(tag) < 0) return false;
       if (scope === "due") return isDue(w);
       if (scope === "new") return w.reps === 0;
@@ -38,30 +40,30 @@
     var limit = opts.limit || parseInt($("#len-pick").value, 10) || 20;
 
     /* THỨ TỰ ƯU TIÊN — trả nợ trước khi vay thêm
-         1. Quá hạn từ những ngày trước, cũ nhất lên đầu (quên lâu nhất)
-         2. Đến hạn đúng hôm nay
-         3. Từ mới chưa gặp bao giờ
-         4. Chưa tới hạn — chỉ dùng khi học vượt kế hoạch
-       Trộn ngẫu nhiên trong từng nhóm để thứ tự không lặp lại giữa các buổi. */
-    var overdue = pool.filter(function (w) { return w.reps > 0 && isOverdue(w); })
-                      .sort(function (a, b) { return a.due < b.due ? -1 : 1; });
-    var dueNow  = shuffle(pool.filter(function (w) { return w.reps > 0 && isDue(w) && !isOverdue(w); }));
-    var fresh   = shuffle(pool.filter(function (w) { return w.reps === 0; }));
-    var ahead   = shuffle(pool.filter(function (w) { return w.reps > 0 && !isDue(w); }));
+         1. Từ đến hạn (kể cả quá hạn và từ đã rút tới kỳ kiểm tra), "sắp
+            quên" trước, "đã quên hẳn" sau — xem slipRatio trong srs.js.
+            Khi đang nợ nhiều, kế hoạch ngày chỉ cắt lấy phần đầu hàng này.
+         2. Từ mới chưa gặp bao giờ
+         3. Chưa tới hạn — chỉ dùng khi học vượt kế hoạch
+       Trộn trước rồi mới xếp, để các từ ngang nhau không lặp thứ tự giữa
+       các buổi (sort của trình duyệt giữ nguyên thứ tự khi bằng nhau). */
+    var dueRev = shuffle(pool.filter(function (w) { return w.reps > 0 && isDue(w); }))
+                   .sort(function (a, b) { return slipRatio(a) - slipRatio(b); });
+    var fresh  = shuffle(pool.filter(function (w) { return w.reps === 0; }));
+    var ahead  = shuffle(pool.filter(function (w) { return w.reps > 0 && !isDue(w); }));
 
     // Chỉ siết từ mới ở các nút bấm nhanh trên trang chủ. Nếu người học tự
     // dựng phiên và chọn hẳn "Never reviewed" thì đó là chủ ý, đừng cản.
     if (opts.capNew) {
-      var backlog = overdue.length + dueNow.length;
-      if (backlog >= NEW_HOLD_AT) {
-        if (fresh.length) toast("Đang nợ " + backlog + " từ — hoãn từ mới cho tới khi trả bớt");
+      if (dueRev.length >= NEW_HOLD_AT) {
+        if (fresh.length) toast(dueRev.length + " reviews due — new words paused for now");
         fresh = [];
       } else {
         fresh = fresh.slice(0, NEW_PER_SESSION);
       }
     }
 
-    var ordered = overdue.concat(dueNow, fresh, ahead).slice(0, limit);
+    var ordered = dueRev.concat(fresh, ahead).slice(0, limit);
 
     session.active = true;
     session.queue = ordered.map(function (w) { return w.id; });
@@ -139,7 +141,7 @@
     for (var id in session.requeued) if (!session.settledIds[id]) pending++;
 
     $("#prog-bar").style.width = Math.min(100, done / total * 100) + "%";
-    $("#prog-text").textContent = done + " / " + total + (pending ? "  ·  " + pending + " học lại" : "");
+    $("#prog-text").textContent = done + " / " + total + (pending ? "  ·  " + pending + " relearning" : "");
   }
 
   /* =========================================================================
@@ -198,7 +200,17 @@
       session.settledIds[w.id] = true;
       session.settled++;
     }
-    return { learning: false, up: res.up, down: res.down, retired: res.retired };
+    return { learning: false, up: res.up, down: res.down, retired: res.retired, kept: res.kept, back: res.back };
+  }
+
+  /* Dòng chữ nổi lên sau khi chấm — flashcard và quiz dùng chung. */
+  function gradeBadge(res, w, before) {
+    if (res.learning) floatBadge("Recalled " + res.step + "/" + res.of + " — once more later this session");
+    else if (res.retired) floatBadge("Mastered — retired · re-check in " + fmtInterval(w.interval));
+    else if (res.kept) floatBadge("Still solid — next check in " + fmtInterval(w.interval));
+    else if (res.down) floatBadge("Back to box 1", true);
+    else if (res.back) floatBadge("Back in rotation · next in " + fmtInterval(w.interval));
+    else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
   }
 
   /* --- Giữ phiên ôn qua F5 ------------------------------------------------
@@ -236,7 +248,7 @@
   }
   function resumeSession() {
     var s = readSessionState();
-    if (!s) { toast("Không còn phiên nào dang dở"); renderToday(); return; }
+    if (!s) { toast("No unfinished session to continue"); renderToday(); return; }
     session.active = true;
     session.queue = s.queue; session.pos = s.pos; session.total = s.total;
     session.mode = s.mode; session.dir = s.dir;
@@ -295,9 +307,9 @@
     var leech = $("#fc-leech");
     if (isLeech(w)) {
       leech.hidden = false;
-      leech.innerHTML = "<b>Từ này bạn đã quên " + w.lapses + " lần</b>" +
-        "Lặp thêm sẽ không ăn thua. Hãy sửa từ này và thêm một cái móc vào ô Note: " +
-        "một hình ảnh, một từ tiếng Việt nghe giống, hoặc một câu ví dụ của chính bạn.";
+      leech.innerHTML = "<b>You have forgotten this word " + w.lapses + " times</b>" +
+        "More repetition won't fix it. Edit the word and give it a hook in Note: " +
+        "a picture, a Vietnamese word that sounds alike, or an example sentence of your own.";
     } else leech.hidden = true;
 
     var chips = w.tags.map(function (t) { return '<span class="tag">' + esc(t) + "</span>"; }).join("");
@@ -341,10 +353,7 @@
     var w = session.item.word;
     var before = w.level;
     var res = recordAnswer(w, grade);
-    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
-    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
-    else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
-    else if (res.down) floatBadge("Back to box 1", true);
+    gradeBadge(res, w, before);
     session.pos++;
     saveSessionState();
     renderChrome();
@@ -510,8 +519,8 @@
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
         (speech.supported ? '<div class="verdict-audio">' +
-          '<button class="icon-btn speak" data-act="speak-word" title="Nghe từ" aria-label="Nghe từ">' + ICON.speak + "</button>" +
-          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe cả câu" aria-label="Nghe cả câu">' + ICON.speakEx + "</button>" : "") +
+          '<button class="icon-btn speak" data-act="speak-word" title="Play the word" aria-label="Play the word">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Play the sentence" aria-label="Play the sentence">' + ICON.speakEx + "</button>" : "") +
         "</div>" : "") +
       "</div>";
 
@@ -532,10 +541,7 @@
     var w = session.item.word;
     var before = w.level;
     var res = recordAnswer(w, grade);
-    if (res.learning) floatBadge("Nhớ lần " + res.step + "/" + res.of + " — gặp lại ngay trong buổi này");
-    else if (res.retired) floatBadge("Đã thuộc — rút khỏi vòng ôn");
-    else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
-    else if (res.down) floatBadge("Back to box 1", true);
+    gradeBadge(res, w, before);
     session.pos++;
     saveSessionState();
     renderChrome();
@@ -564,8 +570,8 @@
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
         "</div>" +
         (speech.supported ? '<div class="verdict-audio">' +
-          '<button class="icon-btn speak" data-act="speak-word" title="Nghe từ" aria-label="Nghe từ">' + ICON.speak + "</button>" +
-          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Nghe cả câu" aria-label="Nghe cả câu">' + ICON.speakEx + "</button>" : "") +
+          '<button class="icon-btn speak" data-act="speak-word" title="Play the word" aria-label="Play the word">' + ICON.speak + "</button>" +
+          (w.ex ? '<button class="icon-btn speak" data-act="speak-ex" title="Play the sentence" aria-label="Play the sentence">' + ICON.speakEx + "</button>" : "") +
         "</div>" : "") +
       "</div>";
     $("#q-teach-wrap").hidden = false;
@@ -581,7 +587,7 @@
     session.teaching = false;
     var w = session.item.word;
     var res = recordAnswer(w, "good");
-    if (res.learning) floatBadge("Đã xem — sẽ hỏi lại ở cuối buổi");
+    if (res.learning) floatBadge("Seen — you'll be asked again later this session");
     session.pos++;
     saveSessionState();
     renderChrome();
@@ -611,11 +617,15 @@
     countTo($("#sum-count"), s.n);
     countTo($("#sum-up"), s.up);
     countTo($("#sum-down"), s.down);
-    var left = dueWords().length;
-    $("#sum-again").hidden = left === 0;
+    // Nói theo kế hoạch ngày chứ không theo cả đống nợ (xem dayPlan).
+    var due = dueWords().length, left = planLeft();
+    $("#sum-again").hidden = due === 0;
+    $("#sum-again").textContent = left ? "Keep going — " + left + " left today" : "Review more anyway";
     $("#sum-next").textContent = left
-      ? left + (left === 1 ? " word is" : " words are") + " still due today."
-      : "Nothing else is due today. Tomorrow: " + state.words.filter(function (w) { return w.due === dayOffsetKey(1); }).length + " words.";
+      ? left + (left === 1 ? " word is" : " words are") + " left in today's plan."
+      : due
+        ? "Today's plan is done. The other " + due + " can wait for the next few days."
+        : "Nothing else is due today. Tomorrow: " + state.words.filter(function (w) { return w.due === dayOffsetKey(1); }).length + " words.";
     session.active = false;
     document.body.classList.remove("in-session");
     renderChrome();
