@@ -35,6 +35,7 @@ const CSS_PARTS = [
   "src/styles/components.css",
   "src/styles/motion.css",
   "src/styles/sounds.css",       // bảng phiên âm
+  "src/styles/pronounce.css",    // khung nói theo + chấm phát âm
   "src/styles/responsive.css",   // media query phải nằm cuối
 ];
 
@@ -69,6 +70,9 @@ const JS_PARTS = [
   "src/modules/vocabulary/vault-view.js",
   "src/modules/progress/progress.js",
   "src/modules/sounds/ipa.js",            // bảng IPA + tách phiên âm
+  "src/modules/pronounce/score.js",       // chấm từng âm (không DOM)
+  "src/modules/pronounce/engine.js",      // tải mô hình, thu âm, chạy mô hình
+  "src/modules/pronounce/coach.js",       // khung "nói theo" dưới thẻ từ
   "src/modules/review/session.js",        // flashcard, quiz, dictation
   "src/modules/vocabulary/word-form.js",  // dialog thêm/sửa từ
   "src/shared/storage/backup.js",         // export/import JSON

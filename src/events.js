@@ -156,6 +156,7 @@
   $("#reveal-btn").addEventListener("click", flip);
   $("#fc-speak").addEventListener("click", function (e) { e.stopPropagation(); speak(session.item.word.word, this); });
   $("#fc-speak-ex").addEventListener("click", function (e) { e.stopPropagation(); speak(session.item.word.ex, this); });
+  $("#fc-mic").addEventListener("click", function (e) { e.stopPropagation(); pronToggle(); });
   $("#fc-grades").addEventListener("click", function (e) {
     var b = e.target.closest("[data-grade]");
     if (b) { ripple(b, e); gradeCard(b.dataset.grade); }
@@ -262,6 +263,12 @@
 
     if (!session.active || $("#review-session").hidden) {
       if (!typing && (e.key === "a" || e.key === "A")) { e.preventDefault(); openWord(null); }
+      return;
+    }
+    // R = nói thử / dừng ghi âm, ở bất cứ thẻ nào đang có khung luyện nói
+    if (!typing && !e.repeat && (e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && pronActive()) {
+      e.preventDefault();
+      pronToggle();
       return;
     }
     if (session.item && session.item.kind === "flash") {

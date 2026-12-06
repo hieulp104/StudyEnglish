@@ -1,0 +1,163 @@
+/* ============================================================
+   PRONOUNCE — khung "nói theo" dưới thẻ từ.
+
+   Hàng đầu: micro · tiêu đề (hoặc vòng điểm) · nút nghe mẫu.
+   Bên dưới là phần chi tiết (.pron-detail): hàng ô âm tô màu
+   (xanh đúng / vàng chưa rõ / đỏ sai), gợi ý sửa, các nút, thanh
+   tải. Trên máy tính chi tiết thẳng hàng với chữ; trên điện thoại
+   nó trải hết bề ngang để không chừa cột trống dưới micro.
+   ============================================================ */
+.pron-host{margin:0 0 18px}
+#q-pron{margin:16px 0 0}
+
+.pron{
+  --lvl:0;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:16px;align-items:center;
+  padding:16px 18px;border-radius:var(--r-lg);
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-sm);
+  animation:riseInSm .32s var(--ease);
+}
+/* trong thẻ quiz đã có khung và bóng — chỉ cần một mảng nền nhẹ */
+#q-pron .pron{background:var(--surface-2);box-shadow:none;border-color:transparent}
+
+.pron-mic{grid-area:1/1}
+.pron-main{grid-area:1/2;min-width:0}
+.pron-tools{grid-area:1/3;display:flex;gap:6px}
+.pron-detail{grid-row:2;grid-column:2/-1;min-width:0;margin-top:12px;animation:fadeIn .28s var(--ease)}
+.pron-detail > :first-child{margin-top:0}
+
+/* ---------- nút micro ---------- */
+.pron-mic{
+  width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:var(--accent);color:var(--on-accent);border:0;
+  box-shadow:0 0 0 0 var(--accent-soft),var(--shadow-sm);
+  transition:transform .22s var(--spring),background-color .2s ease,box-shadow .2s ease;
+}
+.pron-mic:hover:not(:disabled){transform:scale(1.06);background:var(--accent-hover)}
+.pron-mic:active:not(:disabled){transform:scale(.94)}
+.pron-mic:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pron-mic:disabled{cursor:progress;background:var(--surface-3);color:var(--ink-3)}
+/* Đang nghe: nút đỏ, vòng sáng phồng theo độ to của giọng bạn */
+.is-listening .pron-mic,.is-opening .pron-mic{background:var(--bad)}
+.is-listening .pron-mic:hover{background:var(--bad)}
+.is-listening .pron-mic{
+  box-shadow:0 0 0 calc(3px + var(--lvl) * 15px) var(--bad-soft),var(--shadow-sm);
+  transition:transform .22s var(--spring),box-shadow .08s linear;
+}
+.pron-spin{animation:pronSpin .9s linear infinite}
+@keyframes pronSpin{to{transform:rotate(360deg)}}
+
+/* ---------- chữ ---------- */
+.pron-title{font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.35}
+.pron-w{font-family:var(--display);font-weight:700;letter-spacing:-.01em;color:var(--accent)}
+.pron-sub{font-size:12.5px;color:var(--ink-3);margin-top:2px;line-height:1.5}
+.pron-ipa{font-family:var(--ipa-font);font-weight:600;color:var(--ink-2)}
+.is-err .pron-title{color:var(--bad)}
+.pron-note{font-size:13px;line-height:1.55;color:var(--ink-2);overflow-wrap:anywhere}
+.pron-note b,.pron-note i{font-style:normal;font-weight:600;color:var(--ink)}
+/* các bước sửa: số tròn nhỏ thay cho "1." */
+.pron-steps{list-style:none;padding:0;margin:8px 0 0;counter-reset:st;display:grid;gap:6px}
+.pron-steps li{position:relative;padding-left:28px;counter-increment:st}
+.pron-steps li::before{
+  content:counter(st);position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;
+  display:grid;place-items:center;
+  background:var(--surface-3);color:var(--ink-2);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+/* hai ý ngắn khi hỏi tải về */
+.pron-points{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.pron-points li{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.pron-points svg{flex:none;color:var(--good)}
+
+.pron-title,.pron-sub,.pron-note,.pron-tip p{text-wrap:pretty}
+.pron .icon-btn{padding:0}
+.pron-slow{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:-.02em}
+
+/* ---------- tải mô hình ---------- */
+.pron-bar{height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin-top:2px}
+.pron-bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--accent);transition:width .25s linear}
+.pron-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.pron-acts .btn{padding:7px 13px;font-size:13px;border-radius:var(--r-md)}
+.pron-acts .btn.is-speaking{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.pron-again{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);margin-left:4px}
+
+/* ---------- kết quả ---------- */
+.pron-score{display:flex;align-items:center;gap:13px}
+.tone-good{--tone:var(--good)} .tone-mid{--tone:var(--gold)} .tone-low{--tone:var(--bad)}
+.pron-score .pron-title{color:var(--tone)}
+.pron-ring{position:relative;width:50px;height:50px;flex:none}
+.pron-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.pron-ring circle{fill:none;stroke-width:4.2}
+.pron-ring .trk{stroke:var(--surface-3)}
+.pron-ring .val{stroke:var(--tone);stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray .9s var(--ease)}
+.pron-ring b{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--display);font-size:16px;font-weight:700;color:var(--tone);font-variant-numeric:tabular-nums;
+}
+.pron-ring.d3 b{font-size:13.5px;letter-spacing:-.04em}
+
+.pron-phones{display:flex;flex-wrap:wrap;gap:6px}
+.pc{
+  min-width:36px;padding:5px 8px 4px;border-radius:10px;border:1px solid transparent;
+  display:inline-flex;flex-direction:column;align-items:center;gap:1px;
+  font-family:var(--ipa-font);font-size:18px;font-weight:600;line-height:1.15;
+  animation:riseInSm .36s var(--ease) backwards;animation-delay:calc(var(--i,0) * 38ms);
+  transition:transform .16s var(--spring);
+}
+.pc:hover{transform:translateY(-2px)}
+.pc small{font-size:11.5px;font-weight:500;opacity:.9}
+.pc.is-ok{background:var(--good-soft);color:var(--good)}
+.pc.is-close{background:var(--gold-soft);color:var(--gold);border-color:var(--gold)}
+.pc.is-bad{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.pc.is-speaking{box-shadow:0 0 0 3px var(--accent-soft)}
+
+.pron-heard{font-size:12px;color:var(--ink-3);margin-top:9px}
+.pron-heard .pron-ipa{font-weight:500;font-size:13.5px}
+
+.pron-tip{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;
+  margin-top:10px;padding:10px 12px;border-radius:var(--r-md);
+  background:var(--surface-2);border-left:3px solid var(--bad);
+  animation:riseInSm .4s var(--ease) .18s backwards;
+}
+#q-pron .pron-tip{background:var(--surface)}
+.pron-tip.is-close{border-left-color:var(--gold)}
+.pron-tip-sym{font-family:var(--ipa-font);font-size:22px;font-weight:600;color:var(--bad);min-width:34px;text-align:center}
+.pron-tip.is-close .pron-tip-sym{color:var(--gold)}
+.pron-tip p{font-size:13px;line-height:1.5;color:var(--ink-2)}
+.pron-tip .pron-how{color:var(--ink-3);margin-top:1px}
+.pron-tip i{font-style:normal;font-weight:600;color:var(--ink)}
+.pron-ex{font-weight:500;color:var(--ink-2)}
+.pron-ex mark{
+  background:none;color:inherit;font-weight:700;
+  text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:3px;
+}
+
+/* Máy cảm ứng không có bàn phím: bỏ gợi ý phím R */
+@media (hover:none){.pron .kbd{display:none}}
+
+@media (max-width:560px){
+  .pron{column-gap:12px;padding:14px}
+  .pron-mic{width:46px;height:46px}
+  /* hai nút nghe xếp dọc như hai nút loa ở khung nghĩa phía trên */
+  .pron-tools{flex-direction:column;gap:4px}
+  .pron-tools .icon-btn{width:30px;height:30px;position:relative}
+  /* nút trông nhỏ nhưng vùng chạm rộng hơn, cho vừa ngón tay */
+  .pron-tools .icon-btn::after{content:"";position:absolute;inset:-2px -8px}
+  .pron-slow{font-size:10px;letter-spacing:-.05em}
+  .pron-detail{grid-column:1/-1;margin-top:14px}
+
+  .pron-score{gap:10px}
+  .pron-ring{width:42px;height:42px}
+  .pron-ring b{font-size:14.5px}
+  .pron-ring.d3 b{font-size:12px}
+  .has-tips .pron-score .pron-sub{display:none}
+
+  .pron-acts .btn{flex:1 1 0;padding:8px 10px}
+  .pron-again{flex-basis:100%;justify-content:center;margin:2px 0 0}
+
+  /* gợi ý: chữ được cả bề ngang, nút nghe nằm dưới ký hiệu âm */
+  .pron-tip{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start}
+  .pron-tip-sym{grid-area:1/1;line-height:1.3}
+  .pron-tip > div{grid-area:1/2/3/3}
+  .pron-tip .icon-btn{grid-area:2/1;justify-self:center;width:30px;height:30px}
+}

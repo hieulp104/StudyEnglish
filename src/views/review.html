@@ -98,6 +98,10 @@
                     <button class="icon-btn speak" id="fc-speak" aria-label="Play pronunciation">
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
                     </button>
+                    <!-- Nói thử: mở khung chấm phát âm ngay dưới thẻ -->
+                    <button class="icon-btn speak" id="fc-mic" aria-label="Nói thử và chấm phát âm" title="Nói thử (R)">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
+                    </button>
                   </div>
                 </div>
                 <div class="face face-back">
@@ -123,6 +127,9 @@
                 </div>
               </div>
             </div>
+
+            <!-- Khung luyện phát âm (modules/pronounce/coach.js dời vào đây) -->
+            <div class="pron-host" id="fc-pron" hidden></div>
 
             <div id="fc-reveal">
               <button class="btn btn-primary btn-lg" id="reveal-btn" style="width:100%">Show answer</button>
@@ -158,6 +165,8 @@
               </form>
               <button class="btn btn-ghost" id="q-dunno" style="margin-top:14px;width:100%">I don&#39;t know &mdash; show me</button>
               <div id="q-verdict"></div>
+              <!-- Thẻ từ mới: nghe mẫu rồi nói theo, ngay dưới phần nghĩa -->
+              <div class="pron-host" id="q-pron" hidden></div>
             </div>
 
             <!-- Tu moi chua gap bao gio thi phai duoc DAY truoc, khong dem ra do. -->

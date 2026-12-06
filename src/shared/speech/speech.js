@@ -27,19 +27,27 @@
   function shortVoice(n) { return n.replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\s*-\s*English.*$/i, "").slice(0, 22); }
 
   var speakingBtn = null;
-  function speak(text, btn) {
+  // opts.rate: tốc độ (mặc định 0.92) · opts.onend: gọi khi đọc xong hoặc bị ngắt
+  function speak(text, btn, opts) {
     if (!speech.supported || !text) return;
+    opts = opts || {};
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
       if (speech.current) { u.voice = speech.current; u.lang = speech.current.lang; }
       else u.lang = "en-US";
-      u.rate = 0.92; u.pitch = 1;
+      u.rate = opts.rate || 0.92; u.pitch = 1;
       if (speakingBtn) speakingBtn.classList.remove("is-speaking");
       speakingBtn = btn || null;
       if (speakingBtn) speakingBtn.classList.add("is-speaking");
-      u.onend = u.onerror = function () { if (speakingBtn) { speakingBtn.classList.remove("is-speaking"); speakingBtn = null; } };
+      var mine = speakingBtn, ended = false;
+      u.onend = u.onerror = function () {
+        if (ended) return;
+        ended = true;
+        if (mine && speakingBtn === mine) { mine.classList.remove("is-speaking"); speakingBtn = null; }
+        if (opts.onend) opts.onend();
+      };
       window.speechSynthesis.speak(u);
-    } catch (e) { /* voice unavailable — silent */ }
+    } catch (e) { if (opts.onend) opts.onend(); }
   }
 

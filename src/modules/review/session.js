@@ -84,6 +84,7 @@
   }
 
   function endSession(silent) {
+    pronDetach();
     clearSessionState();
     session.active = false;
     document.body.classList.remove("in-session");
@@ -161,10 +162,10 @@
      Trả về { learning, step, up, down } để bên gọi hiển thị cho đúng. */
   function recordAnswer(w, grade) {
     var correct = grade !== "again";
-    var steps = session.learning[w.id];
     // Lần đầu gặp: đếm là một lượt, nhưng không tính vào tỉ lệ nhớ đúng.
     var first = w.reps === 0;
     if (first) session.stats.first = (session.stats.first || 0) + 1;
+    var steps = session.learning[w.id];
     var inLearning = steps !== undefined || w.reps === 0;
     if (steps === undefined) steps = 0;
 
@@ -309,6 +310,12 @@
     ["again", "hard", "good", "easy"].forEach(function (g) {
       $("#g-" + g + "-t").textContent = g === "again" ? "later today" : fmtInterval(schedulePreview(w, g).interval);
     });
+
+    // Luyện nói: từ mới thì mở sẵn khung, từ đang ôn thì chờ bấm micro / phím R.
+    // Mặt trước đang hiện tiếng Việt thì chưa được lộ từ — đợi lật thẻ.
+    $("#fc-mic").hidden = askVi;
+    if (askVi) pronDetach();
+    else pronAttach($("#fc-pron"), w, { open: pronIsNew(w) });
   }
   function highlight(sentence, word) {
     try { return esc(sentence).replace(formsRegex(word, "ig"), "<em>$&</em>"); }
@@ -325,6 +332,7 @@
     $("#flip").classList.add("flipped");
     $("#fc-reveal").hidden = true;
     setTimeout(function () { $("#fc-grades").hidden = false; }, 220);
+    if (session.askVi) pronAttach($("#fc-pron"), session.item.word, { open: pronIsNew(session.item.word) });
   }
 
   function gradeCard(grade) {
@@ -345,6 +353,7 @@
 
   /* ---------- quiz ---------- */
   function showQuiz(w) {
+    pronDetach();   // câu đố không được để lộ từ qua khung luyện nói
     $("#q-verdict").innerHTML = "";
     $("#q-grades").hidden = true;
     $("#q-teach-wrap").hidden = true;
@@ -562,6 +571,8 @@
     $("#q-teach-wrap").hidden = false;
     session.teaching = true;
     if (speech.supported) setTimeout(function () { speak(w.word, null); }, 260);
+    // Nghe xong thì nói theo — lúc gặp từ lần đầu là lúc sửa phát âm rẻ nhất.
+    pronAttach($("#q-pron"), w, { open: true });
   }
 
   function finishTeach() {
@@ -578,6 +589,7 @@
   }
 
   function finishSession() {
+    pronDetach();
     clearSessionState();
     var s = session.stats;
     var recalls = s.n - (s.first || 0);   // lượt thật sự phải nhớ lại
