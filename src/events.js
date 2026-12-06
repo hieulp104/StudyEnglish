@@ -45,6 +45,28 @@
       try { document.execCommand("copy"); done(); } catch (e) { $("#copy-note").textContent = "Press Ctrl+C to copy the selection"; }
     }
   });
+  $("#download-json").addEventListener("click", downloadBackup);
+  $("#snap-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-restore]"); if (!b) return;
+    confirmThen(
+      "Restore this snapshot?",
+      "The vault goes back to the " + b.dataset.n + " words saved on " + b.dataset.when + ". What you have now is snapshotted first, so this can be undone.",
+      "Restore",
+      function () { restoreSnapshot(b.dataset.restore); }
+    );
+  });
+  $("#phone-rotate").addEventListener("click", function () {
+    confirmThen(
+      "Make a new phone code?",
+      "Phones that signed in with the old code will be asked for the new one.",
+      "New code",
+      function () {
+        fetch(API + "/access", { method: "POST" }).then(readJSON).then(function (a) {
+          showAccess(a); toast("New code ready");
+        }, function (err) { toast("Không đổi được mã: " + err.message); });
+      }
+    );
+  });
   $("#import-file").addEventListener("change", function () {
     var f = this.files && this.files[0]; if (!f) return;
     var r = new FileReader();
@@ -70,11 +92,11 @@
   $("#clear-all").addEventListener("click", function () {
     confirmThen(
       "Delete every word?",
-      "All " + state.words.length + " words and your whole study history will be removed. Copy a backup first if you want them back.",
+      "All " + state.words.length + " words and your whole study history will be removed. Download a backup first if you want them back.",
       "Delete everything",
       function () {
         state.words = []; state.log = {}; state.best = 0;
-        emptyOnPurpose = true;
+        markReplace(true);   // server chặn mọi lệnh làm rỗng kho trừ khi nói thẳng là cố ý
         save(); $("#dlg-data").close(); toast("Vault is empty — add your first word"); go("vault");
       }
     );

@@ -4,10 +4,17 @@
     $("#p-best").innerHTML = '<span class="n">0</span> <small>days</small>';
     countTo($("#p-streak .n"), st);
     countTo($("#p-best .n"), Math.max(st, state.best));
-    var tot = 0, ok = 0;
-    Object.keys(state.log).forEach(function (k) { tot += state.log[k].reviews; ok += state.log[k].correct; });
+    // Độ chính xác chỉ tính những lượt thật sự phải NHỚ LẠI: lần đầu gặp một
+    // từ (learn) đếm vào tổng số lượt, nhưng không vào tử lẫn mẫu.
+    var tot = 0, ok = 0, recall = 0;
+    Object.keys(state.log).forEach(function (k) {
+      var e = state.log[k];
+      tot += e.reviews || 0;
+      recall += Math.max(0, (e.reviews || 0) - (e.learn || 0));
+      ok += e.correct || 0;
+    });
     countTo($("#p-reviews"), tot);
-    if (tot) countTo($("#p-acc"), Math.round((ok / tot) * 100), "%");
+    if (recall) countTo($("#p-acc"), Math.min(100, Math.round((ok / recall) * 100)), "%");
     else $("#p-acc").textContent = "—";
 
     // Leitner distribution
@@ -56,7 +63,8 @@
     var fc = [], fmax = 0;
     for (var f = 0; f < 30; f++) {
       var fk = dayOffsetKey(f);
-      var n = state.words.filter(function (w) { return f === 0 ? w.due <= fk : w.due === fk; }).length;
+      // Từ đã rút không bao giờ đến hạn nữa — đếm vào là thổi phồng cột hôm nay.
+      var n = activeWords().filter(function (w) { return f === 0 ? w.due <= fk : w.due === fk; }).length;
       fc.push({ k: fk, n: n, first: f === 0 });
       if (n > fmax) fmax = n;
     }

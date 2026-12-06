@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS study_log (
   reviews INTEGER NOT NULL DEFAULT 0,   -- tong so luot cham, ke ca hoc lai
   correct INTEGER NOT NULL DEFAULT 0,
   goal    INTEGER NOT NULL DEFAULT 0,   -- khoi luong chot luc mo app dau ngay
-  done    INTEGER NOT NULL DEFAULT 0    -- so tu da roi khoi hom nay
+  done    INTEGER NOT NULL DEFAULT 0,   -- so tu da roi khoi hom nay
+  learn   INTEGER NOT NULL DEFAULT 0    -- luot gap tu moi lan dau: tinh vao reviews, KHONG tinh vao do chinh xac
 );
 
 -- Vài giá trị lẻ (chuỗi ngày dài nhất...) không đáng dựng bảng riêng.
@@ -66,8 +67,8 @@ SELECT
   count(*) FILTER (WHERE hard)                          AS marked_hard
 FROM words;
 
--- Anh chup tu dong truoc moi lan kho tu nho di. PUT /api/state la ghi de toan
--- bo, nen mot payload thieu du lieu se xoa sach ma khong bao gi. Giu 10 ban.
+-- Anh chup tu dong truoc moi lan xoa tu, truoc moi lan thay ca kho, va mot ban
+-- moi ngay. Giu 20 ban gan nhat. Khoi phuc ngay trong app: Backup -> Server snapshots.
 CREATE TABLE IF NOT EXISTS snapshots (
   id       SERIAL PRIMARY KEY,
   taken_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -76,3 +77,16 @@ CREATE TABLE IF NOT EXISTS snapshots (
   payload  JSONB NOT NULL
 );
 CREATE INDEX IF NOT EXISTS snapshots_taken_idx ON snapshots (taken_at DESC);
+
+-- Moi tab/may la mot client; seq la so thu tu goi dong bo cuoi cung da ghi.
+-- Mang rot dung luc server ghi xong ma chua kip tra loi thi may se gui lai y
+-- nguyen goi do — nho bang nay ma so luot on khong bi cong hai lan.
+CREATE TABLE IF NOT EXISTS sync_clients (
+  client TEXT PRIMARY KEY,
+  seq    INTEGER NOT NULL,
+  seen   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- So phien ban cua kho: tang mot moi lan du lieu doi. May nao thay so nay khac
+-- so minh dang giu la biet co may khac vua ghi.
+INSERT INTO meta (k, v) VALUES ('rev', '0') ON CONFLICT (k) DO NOTHING;

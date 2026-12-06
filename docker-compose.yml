@@ -2,8 +2,21 @@
 # Rồi mở http://localhost:3100
 #
 # Cổng lệch mặc định để không đụng các dự án khác đang chạy trên máy:
-#   Postgres 5436  (5432 aichatbot, 5433 tamnest, 5434–5435 eduquiz)
+#   Postgres 5438  (5432 aichatbot, 5433 tamnest, 5434 na-demo, 5435 teamcherry,
+#                   5436 gospeak, 5437 eduquiz)
+#   App chỉ nói chuyện với DB qua mạng nội bộ (db:5432); cổng ngoài này chỉ
+#   để mở DB bằng công cụ SQL, đổi thoải mái nếu lại bị trùng.
 #   App      3100  (3000 để dành cho Tâm Nest)
+#   Điện thoại 3101
+#
+# AI VÀO ĐƯỢC CỔNG NÀO
+#   "127.0.0.1:..." nghĩa là chỉ chính máy này. Thiếu tiền tố đó, Docker mở cổng
+#   ra MỌI mạng — ngồi quán cà phê là người chung Wi-Fi đọc/xoá được kho từ và
+#   vào thẳng Postgres (tường lửa Windows có rule cho Docker ở cả mạng Public).
+#   Postgres và cổng 3100 (không mật khẩu) vì vậy chỉ mở cho máy này.
+#   Cổng 3101 mở cho mạng LAN để dùng trên điện thoại, nhưng bắt nhập mã truy
+#   cập — xem mã trong app: Backup → "Use on your phone". Không cần điện thoại
+#   thì xoá dòng "3101:3101" đi.
 
 services:
   db:
@@ -16,7 +29,7 @@ services:
       # Postgres cần locale này để so sánh chuỗi tiếng Việt cho đúng
       LANG: C.UTF-8
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5438:5432"
     volumes:
       - recall-db-data:/var/lib/postgresql/data
       # init.sql chỉ chạy MỘT LẦN, lúc volume còn trống. Sửa lược đồ sau này
@@ -35,9 +48,14 @@ services:
     environment:
       DATABASE_URL: postgres://recall:recall@db:5432/recall_vault
       PORT: "3100"
+      # Trong container phải nghe mọi địa chỉ thì Docker mới chuyển cổng vào
+      # được; giới hạn "chỉ máy này" nằm ở dòng ports bên dưới.
+      BIND: 0.0.0.0
+      LAN_PORT: "3101"
       SITE_DIR: /app/site
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
+      - "3101:3101"
     volumes:
       # Gắn cả thư mục dự án vào. Không để chỉ-đọc vì container cần tự build
       # được giao diện — nhờ vậy người clone repo về KHÔNG cần cài Node,

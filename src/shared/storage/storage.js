@@ -44,9 +44,6 @@
      ------------------------------------------------------------------------- */
   var backend = "local";                 // "local" | "server"
   var API = "/api";
-  var saveTimer = null;
-  var pendingSave = false;
-  var emptyOnPurpose = false;   // chỉ bật khi người dùng CỐ Ý bấm "Delete every word"
 
   function serverPossible() {
     return location.protocol === "http:" || location.protocol === "https:";
@@ -55,10 +52,14 @@
   function setBackendBadge(status) {
     var el = $("#store-badge");
     if (!el) return;
+    var n = status === "offline" ? pendingCount() : 0;
     var map = {
       server:  ["Postgres", "ok",   "Đang lưu vào Postgres qua Docker"],
       saving:  ["Saving…",  "busy", "Đang ghi xuống Postgres"],
-      offline: ["Offline",  "bad",  "Mất kết nối tới server — thay đổi chưa được ghi"],
+      offline: ["Offline",  "bad",  n
+        ? "Mất kết nối tới server — " + n + " thay đổi đang được giữ trong trình duyệt và sẽ tự gửi khi server chạy lại"
+        : "Mất kết nối tới server — đang thử lại"],
+      error:   ["Not saved", "bad", "Server từ chối lượt ghi — thay đổi vẫn được giữ trong trình duyệt"],
       local:   ["Browser",  "warn", "Đang lưu trong trình duyệt này. Bật Docker để dùng Postgres."]
     };
     var m = map[status] || map.local;
@@ -76,7 +77,15 @@
   }
 
   function save() {
-    if (backend === "server") { saveSettingsLocally(); queueRemoteSave(); return; }
+    if (backend === "server") {
+      saveSettingsLocally();
+      persistMirror();
+      if (!sync.offline) setBackendBadge("saving");
+      // Gộp 400ms: chấm liền tay 5 thẻ chỉ thành một lượt gửi.
+      clearTimeout(sync.timer);
+      sync.timer = setTimeout(kick, 400);
+      return;
+    }
     if (!storageOK) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) {
@@ -86,107 +95,487 @@
     }
   }
 
-  // Chấm điểm một thẻ gọi save() ngay lập tức. Gộp lại 400ms để một phiên ôn
-  // 20 thẻ không bắn 20 lượt ghi toàn bộ kho xuống DB.
-  function queueRemoteSave() {
-    pendingSave = true;
-    setBackendBadge("saving");
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { saveTimer = null; pushRemote(); }, 400);
+  /* =========================================================================
+     ĐỒNG BỘ VỚI SERVER — gửi phần THAY ĐỔI, không gửi đè cả kho
+
+     Trước đây mỗi lần lưu là PUT nguyên kho trong bộ nhớ của tab. Máy tính
+     mở từ sáng, điện thoại thêm 5 từ, máy tính chấm một thẻ → 5 từ mới biến
+     mất, vì bản của máy tính không có chúng. Và server mà rớt giữa buổi thì
+     mọi lượt chấm chưa gửi chỉ nằm trong RAM — đóng tab là mất.
+
+     Giờ máy này nhớ thêm một thứ: "server đang giữ gì, theo hiểu biết gần
+     nhất của mình" (base). So kho hiện tại với base là biết chính xác mình
+     đã đổi gì:
+       từ có dấu vân tay khác base   → mình đã sửa/chấm → gửi từ đó
+       từ có ở base mà kho không có  → mình đã xoá       → gửi lệnh xoá id
+       nhật ký ngày lớn hơn base     → gửi phần chênh để server CỘNG vào
+     Server chỉ đụng tới đúng những thứ đó, nên thay đổi của máy khác còn nguyên.
+
+     Kho, base và gói đang gửi dở đều được chép xuống localStorage sau mỗi
+     thay đổi. Mất mạng, đóng tab, tắt máy — lần mở sau gửi tiếp từ đó.
+     ========================================================================= */
+  var SYNC_KEY = "recall-vault-sync";
+  var sync = {
+    client: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10),   // mỗi lần tải trang là một client
+    seq: 0,             // số thứ tự gói gửi của client này
+    rev: 0,             // phiên bản kho trên server mà máy này đã thấy
+    base: {},           // id → dấu vân tay của từ, đúng như server đang giữ
+    baseLog: {},        // ngày → số liệu nhật ký server đang giữ
+    baseBest: 0,
+    replace: false,     // lượt gửi tới phải THAY cả kho (nạp bộ mẫu, xoá hết, thay bằng bản sao lưu)
+    allowEmpty: false,
+    outbox: null,       // gói đang gửi dở — gửi lại Y NGUYÊN (cùng client/seq) cho tới khi server nhận
+    busy: false, wantPull: false, timer: null, retryMs: 0, offline: false, lastToast: 0,
+    paused: false       // đang khởi động / khôi phục ảnh chụp — vòng đồng bộ đứng yên
+  };
+
+  /* Dấu vân tay của một từ: đủ để biết từ có đổi không, mà không phải cất cả
+     bản sao. Liệt kê trường theo thứ tự cố định — thứ tự khoá trong object
+     không đáng tin. ease làm tròn vì Postgres giữ nó dạng REAL (float4). */
+  var PRINT_FIELDS = ["word", "ipa", "pos", "en", "vi", "ex", "exVi", "note", "tags", "level", "ease", "interval",
+    "due", "reps", "lapses", "easyStreak", "retired", "fav", "hard", "addedAt", "lastReview"];
+  function wordPrint(w) {
+    var parts = [];
+    for (var i = 0; i < PRINT_FIELDS.length; i++) {
+      var f = PRINT_FIELDS[i], v = w[f];
+      if (f === "ease") v = Math.round((Number(v) || 0) * 100);
+      else if (f === "tags") v = (v || []).join("\u001f");
+      parts.push(v == null ? "" : String(v));
+    }
+    var s = parts.join("\u001e"), h = 2166136261;
+    for (var j = 0; j < s.length; j++) { h ^= s.charCodeAt(j); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36) + "." + s.length.toString(36);
+  }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  /* Phần nhật ký máy này có mà server (theo base) chưa có. Số lượt chỉ tăng,
+     nên phần chênh luôn ≥ 0 và server chỉ việc cộng vào. */
+  function logDelta(e, o) {
+    e = e || {}; o = o || {};
+    var d = {
+      reviews: Math.max(0, (e.reviews || 0) - (o.reviews || 0)),
+      correct: Math.max(0, (e.correct || 0) - (o.correct || 0)),
+      done:    Math.max(0, (e.done || 0) - (o.done || 0)),
+      learn:   Math.max(0, (e.learn || 0) - (o.learn || 0)),
+      goal:    !o.goal && e.goal ? e.goal : 0
+    };
+    return d.reviews || d.correct || d.done || d.learn || d.goal ? d : null;
   }
 
-  /* MỖI LÚC CHỈ MỘT LƯỢT GHI
-     Hai lượt PUT bay song song thì không ai hứa lượt nào tới server trước.
-     Lượt cũ về sau sẽ ghi đè lượt mới — mất đúng điểm chấm vừa bấm. Nên khi
-     đang có một lượt trên đường, lượt sau chỉ đánh dấu "còn nợ" và được gửi
-     ngay khi lượt trước xong. Payload luôn lấy trạng thái MỚI NHẤT lúc gửi. */
-  var inFlight = false;
-  var lastToastAt = 0;
-
-  function remotePayload() {
-    // Server chặn mọi payload rỗng trừ khi cờ này bật, để một lỗi lập trình
-    // không quét sạch kho được nữa.
-    var p = JSON.stringify({ words: state.words, log: state.log, best: state.best, allowEmpty: emptyOnPurpose });
-    emptyOnPurpose = false;
-    return p;
+  /* Gói gửi lên: chỉ những gì máy này đã đổi. null = không có gì để gửi. */
+  function buildBatch() {
+    var b = { client: sync.client, seq: sync.seq + 1, base: sync.rev };
+    if (sync.replace) {
+      b.replace = true;
+      b.allowEmpty = sync.allowEmpty;
+      b.words = clone(state.words);
+      b.log = clone(state.log);
+      b.best = state.best;
+      return b;
+    }
+    var seen = {}, words = [];
+    state.words.forEach(function (w) {
+      seen[w.id] = true;
+      if (sync.base[w.id] !== wordPrint(w)) words.push(w);
+    });
+    var remove = Object.keys(sync.base).filter(function (id) { return !seen[id]; });
+    var log = {}, nLog = 0;
+    Object.keys(state.log).forEach(function (d) {
+      var x = logDelta(state.log[d], sync.baseLog[d]);
+      if (x) { log[d] = x; nLog++; }
+    });
+    var best = state.best > sync.baseBest ? state.best : 0;
+    if (!words.length && !remove.length && !nLog && !best) return null;
+    b.words = clone(words);
+    b.remove = remove;
+    b.log = log;
+    b.best = best;
+    return b;
   }
 
-  function pushRemote() {
-    if (inFlight) { pendingSave = true; return; }
-    inFlight = true;
-    pendingSave = false;
-    var failed = false;
-    fetch(API + "/state", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: remotePayload()
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      setBackendBadge(pendingSave ? "saving" : "server");
-    }).catch(function () {
-      failed = true;
-      setBackendBadge("offline");
-      // Giữ lại để lần bấm sau (hoặc lúc đóng tab) thử tiếp. Không tự thử lại
-      // ngay: server đang sập thì vòng lặp 400ms chỉ tổ dội request.
-      pendingSave = true;
-      // Không im lặng nuốt lỗi — nhưng cũng đừng xả một tràng toast mỗi lần bấm.
-      if (Date.now() - lastToastAt > 8000) {
-        lastToastAt = Date.now();
-        toast("Không ghi được xuống server — kiểm tra Docker còn chạy không");
-      }
-    }).then(function () {
-      inFlight = false;
-      if (pendingSave && !failed && !saveTimer) saveTimer = setTimeout(function () { saveTimer = null; pushRemote(); }, 400);
+  /* Bao nhiêu thay đổi chưa tới được server — chỉ để báo cho người dùng. */
+  function pendingCount() {
+    if (backend !== "server") return 0;
+    var ids = {}, n = 0, logOnly = false;
+    [sync.outbox, buildBatch()].forEach(function (b) {
+      if (!b) return;
+      if (b.replace) { ids["*all"] = 1; return; }
+      b.words.forEach(function (w) { ids[w.id] = 1; });
+      b.remove.forEach(function (id) { ids[id] = 1; });
+      if (!b.words.length && !b.remove.length) logOnly = true;
+    });
+    for (var k in ids) n++;
+    return n || (logOnly ? 1 : 0);
+  }
+
+  /* Server đã nhận gói b → base tiến lên đúng bằng những gì vừa gửi. */
+  function commitBatch(b, res) {
+    if (b.replace) {
+      sync.base = {};
+      b.words.forEach(function (w) { sync.base[w.id] = wordPrint(w); });
+      sync.baseLog = clone(b.log);
+      sync.baseBest = b.best || 0;
+    } else {
+      b.words.forEach(function (w) { sync.base[w.id] = wordPrint(w); });
+      b.remove.forEach(function (id) { delete sync.base[id]; });
+      Object.keys(b.log).forEach(function (d) {
+        var o = sync.baseLog[d] || (sync.baseLog[d] = { reviews: 0, correct: 0, goal: 0, done: 0, learn: 0 });
+        var x = b.log[d];
+        o.reviews = (o.reviews || 0) + x.reviews;
+        o.correct = (o.correct || 0) + x.correct;
+        o.done = (o.done || 0) + x.done;
+        o.learn = (o.learn || 0) + x.learn;
+        if (x.goal && !o.goal) o.goal = x.goal;
+      });
+      if (b.best > sync.baseBest) sync.baseBest = b.best;
+    }
+    // Có máy khác ghi xen vào giữa lúc mình gửi → chưa được coi là "đã thấy"
+    // phiên bản mới; giữ số cũ để lần tải về lấy đủ những gì họ đã ghi.
+    if (res.prev === b.base) sync.rev = res.rev;
+    else sync.wantPull = true;
+  }
+
+  /* Ghi kho + base + gói dở xuống localStorage. Chỉ ở chế độ server — chế độ
+     file:// đã có KEY riêng làm việc này. */
+  function persistMirror() {
+    if (!storageOK || backend !== "server") return;
+    try {
+      localStorage.setItem(SYNC_KEY, JSON.stringify({
+        v: 1, words: state.words, log: state.log, best: state.best,
+        rev: sync.rev, base: sync.base, baseLog: sync.baseLog, baseBest: sync.baseBest,
+        replace: sync.replace, allowEmpty: sync.allowEmpty, outbox: sync.outbox
+      }));
+    } catch (e) { /* đầy bộ nhớ: app vẫn chạy, chỉ mất lớp bảo vệ khi offline */ }
+  }
+  function readMirror() {
+    if (!storageOK) return null;
+    try {
+      var m = JSON.parse(localStorage.getItem(SYNC_KEY) || "null");
+      return m && Array.isArray(m.words) ? m : null;
+    } catch (e) { return null; }
+  }
+  function adoptMirror(m) {
+    state.words = m.words.map(normalise);
+    state.log = m.log || {};
+    state.best = m.best || 0;
+    sync.rev = m.rev || 0;
+    sync.base = m.base || {};
+    sync.baseLog = m.baseLog || {};
+    sync.baseBest = m.baseBest || 0;
+    sync.replace = !!m.replace;
+    sync.allowEmpty = !!m.allowEmpty;
+    sync.outbox = m.outbox || null;
+  }
+  /* Lấy nguyên bản server, bỏ mọi thay đổi chưa gửi (dùng sau khi khôi phục ảnh chụp). */
+  function adoptRemote(data) {
+    state.words = (data.words || []).map(normalise);
+    state.log = clone(data.log || {});
+    state.best = data.best || 0;
+    sync.base = {};
+    state.words.forEach(function (w) { sync.base[w.id] = wordPrint(w); });
+    sync.baseLog = clone(data.log || {});
+    sync.baseBest = state.best;
+    sync.rev = data.rev || 0;
+    sync.outbox = null; sync.replace = false; sync.allowEmpty = false;
+  }
+
+  /* GỘP BA CHIỀU: kho máy này × base × bản server mới tải về.
+     Từ nào máy này đã đổi thì giữ bản của máy này (nó sẽ được gửi lên ngay
+     sau). Từ nào máy này không đụng tới thì lấy bản server — kể cả khi máy
+     khác đã xoá nó. Trả về true nếu có gì trên màn hình cần vẽ lại. */
+  function mergeRemote(data) {
+    var list = (data.words || []).map(normalise), remote = {}, have = {}, kept = [], changed = false;
+    list.forEach(function (w) { remote[w.id] = w; });
+    state.words.forEach(function (w) {
+      have[w.id] = true;
+      var b = sync.base[w.id];
+      if (b === undefined || wordPrint(w) !== b) { kept.push(w); return; }   // máy này đã thêm/sửa
+      var r = remote[w.id];
+      if (!r) { changed = true; return; }                                    // máy khác đã xoá
+      // Chép vào ĐÚNG object cũ: phiên ôn đang chạy giữ tham chiếu tới nó.
+      if (wordPrint(r) !== b) { for (var k in r) w[k] = r[k]; changed = true; }
+      kept.push(w);
+    });
+    list.forEach(function (r) {
+      if (have[r.id] || sync.base[r.id] !== undefined) return;   // đã có, hoặc máy này vừa xoá và đang chờ gửi
+      kept.unshift(r);
+      changed = true;
+    });
+    state.words = kept;
+
+    // Nhật ký = bản server + phần máy này chưa gửi.
+    var rlog = data.log || {}, days = {}, log = {};
+    Object.keys(rlog).concat(Object.keys(state.log)).forEach(function (d) { days[d] = true; });
+    Object.keys(days).forEach(function (d) {
+      var r = rlog[d], mine = logDelta(state.log[d], sync.baseLog[d]);
+      if (!r && !mine) { if (state.log[d]) changed = true; return; }
+      r = r || {}; mine = mine || {};
+      var e = {
+        reviews: (r.reviews || 0) + (mine.reviews || 0),
+        correct: (r.correct || 0) + (mine.correct || 0),
+        goal: r.goal || mine.goal || 0,
+        done: (r.done || 0) + (mine.done || 0),
+        learn: (r.learn || 0) + (mine.learn || 0)
+      };
+      var o = state.log[d] || {};
+      if (o.reviews !== e.reviews || o.done !== e.done || o.goal !== e.goal) changed = true;
+      log[d] = e;
+    });
+    state.log = log;
+
+    var pendingBest = state.best > sync.baseBest ? state.best : 0;
+    state.best = Math.max(data.best || 0, pendingBest);
+
+    sync.base = {};
+    list.forEach(function (w) { sync.base[w.id] = wordPrint(w); });
+    sync.baseLog = clone(rlog);
+    sync.baseBest = data.best || 0;
+    sync.rev = data.rev || 0;
+    return changed;
+  }
+
+  function readJSON(r) {
+    return r.json().catch(function () { return {}; }).then(function (body) {
+      if (r.ok) return body;
+      var err = new Error(body.error || ("HTTP " + r.status));
+      err.status = r.status;
+      throw err;
     });
   }
+  /* fetch có hạn chót. Một yêu cầu treo (DB không trả lời, Wi-Fi chập chờn)
+     sẽ giữ cờ busy mãi mãi và chặn cả vòng đồng bộ. Quá hạn thì huỷ và coi
+     như mất mạng; gói đã gửi mà server thực ra có nhận thì lần gửi lại sẽ bị
+     server nhận ra là trùng. */
+  function fetchT(url, opts, ms) {
+    opts = opts || {};
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var t = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 12000) : null;
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function fetchState(since) {
+    return fetchT(API + "/state" + (since != null ? "?since=" + since : ""), { headers: { Accept: "application/json" }, cache: "no-store" }, 8000)
+      .then(readJSON)
+      .then(function (data) {
+        if (!data || (!data.same && !Array.isArray(data.words))) throw new Error("Dữ liệu trả về sai định dạng");
+        return data;
+      });
+  }
 
-  /* Tab bị ẩn hoặc đóng khi lượt ghi gộp còn đang chờ → gửi ngay.
-     "pagehide"/"visibilitychange" đáng tin hơn "beforeunload", nhất là trên
-     điện thoại, nơi tab thường bị hệ điều hành giết chứ không được đóng.
-     keepalive cho phép request sống tiếp sau khi trang đã đi; quá 64KB thì
-     trình duyệt từ chối, lúc đó lùi về sendBeacon (server nhận cả POST). */
-  function flushNow(leaving) {
-    if (backend !== "server" || !pendingSave) return;
-    clearTimeout(saveTimer); saveTimer = null;
-    // Chỉ ẩn tab (trang vẫn sống): giữ luật một-lượt-một-lúc, chuỗi .then()
-    // của lượt đang bay sẽ tự gửi tiếp. Trang sắp chết thì không đợi được nữa.
-    if (!leaving) { if (!inFlight) pushRemote(); return; }
-    pendingSave = false;
-    var body = remotePayload();
-    try {
-      fetch(API + "/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: body, keepalive: true })
-        .catch(function () { pendingSave = true; });
-    } catch (e) {
-      try { navigator.sendBeacon(API + "/state", new Blob([body], { type: "application/json" })); }
-      catch (e2) { /* đóng tab rồi thì cũng không báo được cho ai */ }
+  function sendOutbox() {
+    var b = sync.outbox;
+    sync.busy = true;
+    if (!sync.offline) setBackendBadge("saving");
+    return fetchT(API + "/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(b)
+    }, 15000).then(readJSON).then(function (res) {
+      sync.busy = false;
+      if (sync.outbox === b) sync.outbox = null;
+      commitBatch(b, res);
+      backOnline();
+      persistMirror();
+    }, function (err) { sync.busy = false; throw err; });
+  }
+
+  function pull() {
+    sync.busy = true;
+    sync.wantPull = false;
+    // rev 0 = chưa từng thấy bản nào (hoặc DB chưa ghi lần nào): tải đủ cả kho.
+    return fetchState(sync.rev > 0 ? sync.rev : null).then(function (data) {
+      sync.busy = false;
+      backOnline();
+      if (data.same) { sync.rev = data.rev; return; }
+      var changed = mergeRemote(data);
+      persistMirror();
+      if (changed) refreshView();
+    }, function (err) { sync.busy = false; sync.wantPull = true; throw err; });
+  }
+
+  /* MỘT VÒNG LÀM VIỆC, MỖI LÚC MỘT VIỆC
+     Gửi và tải không bao giờ chạy song song: tải về giữa lúc gói đang bay thì
+     không biết server đã có gói đó hay chưa, và số lượt ôn bị cộng hai lần.
+     Thứ tự ưu tiên: gói dở → thay đổi mới → tải về. */
+  function kick() {
+    clearTimeout(sync.timer); sync.timer = null;
+    if (backend !== "server" || sync.busy || sync.paused) return;
+    stageBatch();
+    var job = sync.outbox ? sendOutbox() : sync.wantPull ? pull() : null;
+    if (!job) { if (!sync.offline) setBackendBadge("server"); return; }
+    job.then(kick, syncFailed);
+  }
+
+  /* Đóng băng thay đổi hiện có thành gói gửi (nếu chưa có gói nào đang chờ). */
+  function stageBatch() {
+    if (sync.outbox) return;
+    var b = buildBatch();
+    if (!b) return;
+    sync.seq = b.seq;
+    if (b.replace) { sync.replace = false; sync.allowEmpty = false; }
+    sync.outbox = b;
+    persistMirror();
+  }
+
+  /* Gửi nốt mọi thứ đang chờ, một lượt. Dùng trước những thao tác cần server
+     có đủ dữ liệu (khôi phục ảnh chụp). */
+  function flushPending() {
+    if (sync.busy || sync.paused) return Promise.reject(new Error("đang lưu dở, thử lại sau giây lát"));
+    clearTimeout(sync.timer); sync.timer = null;
+    stageBatch();
+    return sync.outbox ? sendOutbox().then(function () { stageBatch(); return sync.outbox ? sendOutbox() : null; }) : Promise.resolve();
+  }
+
+  function requestPull() {
+    if (backend !== "server") return;
+    sync.wantPull = true;
+    kick();
+  }
+
+  function backOnline() {
+    sync.retryMs = 0;
+    if (!sync.offline) return;
+    sync.offline = false;
+    toast("Đã kết nối lại server");
+  }
+
+  function syncFailed(err) {
+    var status = err && err.status;
+    if (status === 401) {
+      // Cổng điện thoại: mã truy cập đã đổi hoặc cookie hết hạn.
+      sync.offline = true;
+      setBackendBadge("offline");
+      toast("Cần nhập lại mã truy cập — tải lại trang");
+      return;
     }
+    if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      // Server từ chối hẳn — thử lại y nguyên cũng vô ích. Giữ gói lại (không
+      // bỏ dữ liệu), báo rõ, đợi thao tác sau hoặc lần tải trang sau.
+      setBackendBadge("error");
+      if (Date.now() - sync.lastToast > 8000) { sync.lastToast = Date.now(); toast("Server từ chối lưu: " + err.message); }
+      return;
+    }
+    // Mất mạng / server sập: thử lại giãn dần 3s → 6s → … → 60s.
+    var wasOffline = sync.offline;
+    sync.offline = true;
+    setBackendBadge("offline");
+    if (!wasOffline && (sync.outbox || buildBatch()) && Date.now() - sync.lastToast > 8000) {
+      sync.lastToast = Date.now();
+      toast("Mất kết nối server — bài ôn vẫn được giữ trong trình duyệt và sẽ tự gửi lại");
+    }
+    sync.retryMs = Math.min(60000, sync.retryMs ? sync.retryMs * 2 : 3000);
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(kick, sync.retryMs);
+  }
+
+  /* Vẽ lại trang đang xem sau khi tải được thay đổi của máy khác — nhẹ tay,
+     không cuộn lên đầu, không chạy lại hiệu ứng. */
+  function refreshView() {
+    if (session.active) { renderChrome(); return; }
+    if (currentView === "today") renderToday();
+    else if (currentView === "vault") renderVault(false);
+    else if (currentView === "stats") renderStats();
+    else if (currentView === "review") renderSetup();
+    else renderChrome();
+  }
+
+  /* Thay toàn bộ kho ở lượt gửi tới (nạp bộ mẫu, thay bằng bản sao lưu, xoá hết). */
+  function markReplace(allowEmpty) {
+    sync.replace = true;
+    sync.allowEmpty = !!allowEmpty;
+  }
+
+  /* Tab bị ẩn → gửi ngay, khỏi đợi 400ms. Tab sắp chết → bắn gói đi bằng
+     keepalive (request sống tiếp sau khi trang đã đi). Kể cả khi nó không tới
+     nơi, gói đã nằm sẵn trong localStorage và lần mở sau sẽ gửi lại — server
+     nhận ra gói trùng nhờ client/seq nên không cộng hai lần. */
+  function flushNow(leaving) {
+    if (backend !== "server") return;
+    if (!leaving) { kick(); return; }
+    clearTimeout(sync.timer); sync.timer = null;
+    if (!sync.busy) stageBatch();
+    persistMirror();
+    // Gói đang bay dở thì thôi: gửi thêm gói sau trước khi gói trước được xác
+    // nhận là phá thứ tự. Phần còn lại đã nằm trong localStorage.
+    if (sync.busy || !sync.outbox) return;
+    try {
+      fetch(API + "/sync", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sync.outbox), keepalive: true }).catch(function () { /* lần sau gửi lại */ });
+    } catch (e) { /* trình duyệt không hỗ trợ keepalive: lần sau gửi lại */ }
   }
   window.addEventListener("pagehide", function () { flushNow(true); });
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushNow(false); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) requestPull(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushNow(false);
+    else requestPull();   // quay lại tab: có thể máy khác vừa học
+  });
+  window.addEventListener("online", function () { kick(); });
+  // Tab để mở cả buổi: thỉnh thoảng hỏi server có gì mới. Không có gì thì
+  // server chỉ trả về một dòng { rev, same: true }.
+  setInterval(function () { if (document.visibilityState === "visible") requestPull(); }, 60000);
 
+  /* KHỞI ĐỘNG Ở CHẾ ĐỘ SERVER
+     1. Có bản sao trong trình duyệt → mở app NGAY bằng nó, không bắt người
+        học nhìn màn hình trống trong lúc chờ server.
+     2. Phía sau: gói dở từ lần trước → gửi trước tiên (server tự bỏ nếu đã
+        nhận rồi), rồi tải bản server và gộp vào, vẽ lại nếu có gì khác.
+     3. Server không trả lời → cứ học bằng bản sao, tự gửi khi server về.
+     Không có bản sao (lần đầu mở trên máy này) thì phải đợi server.
+     Trả về (Promise) true nếu cần nạp bộ từ khởi động: DB mới tinh, chưa từng ghi. */
   function loadRemote() {
     if (!serverPossible()) return Promise.resolve(false);
-    return fetch(API + "/state", { headers: { Accept: "application/json" } })
-      .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
-      .then(function (data) {
-        if (!data || !Array.isArray(data.words)) throw new Error("Dữ liệu trả về sai định dạng");
-        backend = "server";
-        state.words = data.words.map(normalise);
-        state.log = data.log || {};
-        state.best = data.best || 0;
-        try {
-          var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
-          if (!s) s = (JSON.parse(localStorage.getItem(KEY) || "{}") || {}).settings;  // bản cũ
-          if (s) state.settings = Object.assign(state.settings, s);
-        } catch (e) { /* không có cũng không sao */ }
-        setBackendBadge("server");
-        return state.words.length > 0;
-      })
-      .catch(function () { return false; });   // không có server → dùng localStorage
+    backend = "server";
+    try {
+      var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      if (!s) s = (JSON.parse(localStorage.getItem(KEY) || "{}") || {}).settings;  // bản cũ
+      if (s) state.settings = Object.assign(state.settings, s);
+    } catch (e) { /* không có cũng không sao */ }
+
+    var m = readMirror();
+    if (m) adoptMirror(m);
+    sync.paused = true;
+    var first = sync.outbox ? sendOutbox().catch(function (err) {
+      // Server từ chối hẳn gói này (4xx): vẫn mở app bình thường, gói được giữ
+      // lại và lỗi sẽ hiện ở lượt gửi sau. Mất mạng thì để nhánh dưới lo.
+      if (!(err.status >= 400 && err.status < 500)) throw err;
+    }) : Promise.resolve();
+
+    var reconcile = first.then(function () { return fetchState(null); }).then(function (data) {
+      /* Phiên bản trên server LÙI so với lần trước máy này thấy → DB vừa bị
+         tạo lại (docker compose down -v). Đừng để bản sao trong trình duyệt
+         chết theo: coi mọi thứ ở đây là "chưa gửi", để nó được đưa lên lại. */
+      var reset = m && data.rev < sync.rev;
+      if (reset) { sync.base = {}; sync.baseLog = {}; sync.baseBest = 0; sync.outbox = null; sync.replace = false; }
+      var changed = m ? mergeRemote(data) : (adoptRemote(data), true);
+      if (reset && state.words.length) toast("Server vừa được tạo lại — đưa " + state.words.length + " từ từ bản sao trong trình duyệt lên lại");
+      sync.paused = false;
+      persistMirror();
+      setBackendBadge("server");
+      // Có thay đổi chưa gửi (từ lần offline trước) → gửi ngay.
+      setTimeout(kick, 0);
+      return { changed: changed, needsSeed: !data.words.length && !data.rev && !state.words.length };
+    }, function () {
+      sync.paused = false;
+      // Không tới được server. KHÔNG nạp bộ mẫu: nạp là thay cả kho, và lượt
+      // gửi đầu tiên khi server về sẽ xoá sạch dữ liệu thật trên đó.
+      sync.offline = true;
+      sync.wantPull = true;
+      setBackendBadge("offline");
+      toast(m ? "Không tới được server — đang học bằng bản sao trong trình duyệt" : "Không tới được server — đang thử kết nối lại");
+      sync.retryMs = 3000;
+      sync.timer = setTimeout(kick, sync.retryMs);
+      return { changed: false, needsSeed: false };
+    });
+
+    if (!m) return reconcile.then(function (r) { return r.needsSeed; });
+    // Đã mở app bằng bản sao; đối chiếu xong mới biết có cần vẽ lại không.
+    reconcile.then(function (r) {
+      if (r.needsSeed) { seed(); refreshView(); }
+      else if (r.changed) refreshView();
+    });
+    return Promise.resolve(false);
   }
+
   function load() {
     if (!storageOK) return false;
     try {

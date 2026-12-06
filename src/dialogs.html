@@ -73,7 +73,7 @@
   <div class="dlg-head">
     <div>
       <h2>Backup &amp; restore</h2>
-      <div class="sub">Everything lives in this browser only. Keep a copy somewhere safe.</div>
+      <div class="sub" id="data-sub">Everything lives in this browser only. Keep a copy somewhere safe.</div>
     </div>
     <button type="button" class="icon-btn" data-close aria-label="Close">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -81,10 +81,14 @@
   </div>
   <div class="dlg-body">
     <div class="field" style="margin-bottom:20px">
-      <label for="export-box">Export <span class="hint">— copy this and save it as a .json file</span></label>
+      <label for="export-box">Export <span class="hint">— download it, or copy it into a .json file</span></label>
       <textarea id="export-box" class="code-box" readonly spellcheck="false"></textarea>
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
-        <button class="btn btn-primary" id="copy-json">Copy JSON</button>
+        <button class="btn btn-primary" id="download-json">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Download .json
+        </button>
+        <button class="btn" id="copy-json">Copy</button>
         <span style="font-size:12.5px;color:var(--ink-3);align-self:center" id="copy-note"></span>
       </div>
     </div>
@@ -97,6 +101,20 @@
         <button class="btn btn-danger" id="import-replace">Replace everything</button>
       </div>
       <div class="field-err" id="err-import" style="margin-top:8px"></div>
+    </div>
+    <!-- Chỉ hiện khi dữ liệu nằm trong Postgres -->
+    <div class="field data-sec" id="snap-wrap" hidden>
+      <label>Server snapshots <span class="hint">— taken automatically before deletes, before replacing the vault, and once a day</span></label>
+      <div class="snap-list" id="snap-list"></div>
+    </div>
+    <!-- Chỉ hiện khi mở bằng http://localhost — cổng điện thoại không được xem mã -->
+    <div class="field data-sec" id="phone-wrap" hidden>
+      <label>Use on your phone <span class="hint">— same Wi-Fi as this computer</span></label>
+      <p class="phone-how">On the phone, open <code>http://&lt;this computer’s IP&gt;:<span id="phone-port">3101</span></code> (run <code>ipconfig</code> to find the IP) and enter this code once:</p>
+      <div class="phone-key">
+        <code id="phone-key">…</code>
+        <button type="button" class="btn" id="phone-rotate" title="Phones that used the old code will have to enter the new one">New code</button>
+      </div>
     </div>
   </div>
   <div class="dlg-foot">

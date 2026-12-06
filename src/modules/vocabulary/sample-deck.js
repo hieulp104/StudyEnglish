@@ -165,5 +165,6 @@
     // Kho thật của người học thì không dựng lịch sử giả — streak bắt đầu từ 0.
     state.log = {};
     state.best = 0;
+    markReplace(false);   // thay cả kho trên server, không phải gộp thêm
     save();
   }

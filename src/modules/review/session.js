@@ -73,7 +73,7 @@
     session.learning = {};
     session.settledIds = {};
     session.settled = 0;
-    session.stats = { n: 0, ok: 0, up: 0, down: 0 };
+    session.stats = { n: 0, ok: 0, up: 0, down: 0, first: 0 };
 
     document.body.classList.add("in-session");
     go("review");
@@ -162,6 +162,9 @@
   function recordAnswer(w, grade) {
     var correct = grade !== "again";
     var steps = session.learning[w.id];
+    // Lần đầu gặp: đếm là một lượt, nhưng không tính vào tỉ lệ nhớ đúng.
+    var first = w.reps === 0;
+    if (first) session.stats.first = (session.stats.first || 0) + 1;
     var inLearning = steps !== undefined || w.reps === 0;
     if (steps === undefined) steps = 0;
 
@@ -170,7 +173,7 @@
       session.learning[w.id] = steps + 1;
       applyLearningStep(w);
       reinsert(w.id, LEARN_GAP);
-      session.stats.n++; session.stats.ok++;
+      session.stats.n++; if (!first) session.stats.ok++;
       return { learning: true, step: steps + 1, of: LEARN_STEPS, up: false, down: false };
     }
 
@@ -180,7 +183,7 @@
 
     var res = applyGrade(w, grade);
     session.stats.n++;
-    if (correct) session.stats.ok++;
+    if (correct && !first) session.stats.ok++;
     if (res.up) session.stats.up++;
 
     if (res.down) {
@@ -577,7 +580,8 @@
   function finishSession() {
     clearSessionState();
     var s = session.stats;
-    var acc = s.n ? Math.round(s.ok / s.n * 100) : 0;
+    var recalls = s.n - (s.first || 0);   // lượt thật sự phải nhớ lại
+    var acc = recalls ? Math.round(s.ok / recalls * 100) : 0;
     $("#stage-flash").hidden = true;
     $("#stage-quiz").hidden = true;
     $("#stage-done").hidden = false;
@@ -587,8 +591,11 @@
     $("#prog-bar").style.width = "100%";
     $("#prog-text").textContent = s.n + " / " + s.n;
     $("#sum-acc").dataset.v = 0;
-    countTo($("#sum-acc"), acc, "%");
-    $("#sum-line").textContent = s.n + (s.n === 1 ? " review" : " reviews") + " recalled correctly on the first try";
+    if (recalls) countTo($("#sum-acc"), acc, "%");
+    else $("#sum-acc").textContent = "—";
+    $("#sum-line").textContent = recalls
+      ? s.ok + " of " + recalls + " recalled correctly" + (s.first ? " · " + s.first + " new words seen for the first time" : "")
+      : s.n ? "All " + s.n + " were new words — nothing to recall yet" : "No cards reviewed";
     countTo($("#sum-count"), s.n);
     countTo($("#sum-up"), s.up);
     countTo($("#sum-down"), s.down);

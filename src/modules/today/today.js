@@ -41,10 +41,11 @@
     if (late) meta.push('<span class="pill pill-late">' + late + " carried over</span>");
     if (extra) meta.push('<span class="pill pill-extra">+' + extra + " beyond today's plan</span>");
     if (!due.length) {
-      var next = state.words.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
+      // Chỉ từ còn trong vòng ôn — từ đã rút có hạn cũ nhưng sẽ không bao giờ quay lại.
+      var next = activeWords().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
       if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " + dueLabel(next) + "</span>");
     }
-    var hard = state.words.filter(function (w) { return w.hard; }).length;
+    var hard = activeWords().filter(function (w) { return w.hard; }).length;
     if (hard) meta.push('<span class="pill pill-rest">' + hard + " marked hard</span>");
     $("#due-meta").innerHTML = meta.join("");
 

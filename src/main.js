@@ -10,16 +10,17 @@
   $("#banner-close").addEventListener("click", function () { $("#storage-warn").hidden = true; });
   $("#banner-backup").addEventListener("click", openData);
 
-  // Hỏi server trước. Không có server (mở bằng file://, hoặc Docker chưa bật)
-  // thì lùi về localStorage — app vẫn chạy đủ chức năng.
-  function boot(hasRemoteData) {
+  // Mở qua http → Postgres (kèm bản sao trong trình duyệt phòng khi mất mạng).
+  // Mở bằng file:// → localStorage — app vẫn chạy đủ chức năng.
+  function boot(needsSeed) {
   try {
     if (backend === "local") {
       setBackendBadge("local");
       if (!storageOK) $("#storage-warn").hidden = false;
       if (!load()) seed();
-    } else if (!hasRemoteData) {
-      // Kết nối được Postgres nhưng bảng còn trống → nạp bộ từ khởi động.
+    } else if (needsSeed) {
+      // DB mới tinh, chưa từng được ghi → nạp bộ từ khởi động. Kho bị cố ý
+      // xoá hết thì không tính: lúc đó server đã có phiên bản > 0.
       seed();
     }
     applyTheme();

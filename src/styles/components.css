@@ -93,7 +93,7 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 .chip b{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--accent)}
 .tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;background:var(--surface-3);color:var(--ink-2)}
 .pos{font-family:var(--mono);font-size:12px;color:var(--ink-3);border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:500;white-space:nowrap}
 .pill-due{background:var(--accent-soft);color:var(--accent)}
 .pill-new{background:var(--gold-soft);color:var(--gold)}
 .pill-rest{background:var(--surface-3);color:var(--ink-3)}
@@ -257,15 +257,17 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 /* ---------- stats charts ---------- */
 .bar-chart{display:flex;flex-direction:column;gap:11px}
 .bar-line{display:grid;grid-template-columns:112px minmax(0,1fr) 48px;gap:12px;align-items:center}
-.bar-line .lbl{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.bar-line .lbl{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;min-width:0}
 .bar-track{height:9px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 /* <i> là phần tử inline: thiếu display:block thì width bị bỏ qua và mọi thanh
    đều trống trơn dù số liệu có đủ */
 .bar-fill{display:block;height:100%;border-radius:99px;background:var(--accent);width:0;transition:width .7s cubic-bezier(.2,.8,.25,1)}
 .bar-fill.gold{background:var(--gold)}
 .bar-line .val{font-family:var(--mono);font-size:12px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}
-.col-chart{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px;overflow-x:auto}
-.col{flex:1 0 18px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%}
+/* Cột co theo bề rộng thay vì giữ bề rộng tối thiểu: trước đây trên điện
+   thoại cột cuối bị đẩy ra ngoài, phải cuộn ngang mới thấy. */
+.col-chart{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px}
+.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%}
 .col i{display:block;width:100%;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:5px 5px 2px 2px;transition:height .6s cubic-bezier(.2,.8,.25,1)}
 .col i.zero{background:var(--surface-3);border-color:var(--line)}
 .col span{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);white-space:nowrap}
@@ -298,6 +300,26 @@ dialog[open]{animation:dlg .26s cubic-bezier(.2,.9,.3,1)}
   font-family:var(--mono);font-size:11.5px;line-height:1.5;
   background:var(--surface-2);min-height:200px;white-space:pre;overflow:auto;
 }
+
+/* hộp Backup: ảnh chụp trên server + dùng trên điện thoại */
+.data-sec{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.snap-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;margin-top:4px;max-height:252px;overflow-y:auto}
+.snap-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 10px 9px 13px;border-bottom:1px solid var(--line);font-size:13.5px}
+.snap-row:last-child{border-bottom:0}
+.snap-row b{font-weight:600;font-variant-numeric:tabular-nums}
+.snap-row .why{display:block;color:var(--ink-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snap-row .btn{padding:6px 12px;font-size:13px}
+.snap-empty{padding:12px 13px;color:var(--ink-3);font-size:13px}
+.phone-how{font-size:13.5px;color:var(--ink-2);margin:2px 0 10px;line-height:1.55}
+.phone-how code{font-family:var(--mono);font-size:12.5px;background:var(--surface-2);padding:1px 5px;border-radius:5px;white-space:nowrap}
+.phone-key{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.phone-key code{font-family:var(--mono);font-size:18px;font-weight:600;letter-spacing:.05em;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md);padding:7px 12px;user-select:all}
+/* Hộp Backup dài hơn màn điện thoại: thân hộp co lại để đầu và chân luôn
+   nằm trọn trong khung, chỉ phần giữa cuộn. */
+#dlg-data[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+#dlg-data .dlg-body{flex:1 1 auto;min-height:0;max-height:none}
+#import-file{flex:1 1 100%;min-width:0}
+#phone-rotate{padding:7px 13px;font-size:13.5px}
 
 /* toast */
 .toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;pointer-events:none;align-items:center}

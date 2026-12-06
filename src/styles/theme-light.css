@@ -18,21 +18,21 @@
   /* chữ */
   --ink:#111A19;
   --ink-2:#3C4A48;
-  --ink-3:#6C7B79;
+  --ink-3:#5E6B69;   /* ≥4,6:1 trên mọi nền sáng (trước 3,86:1 trên --bg) */
 
   /* màu nhấn — dẫn hướng sự tập trung */
-  --accent:#0F7A70;
+  --accent:#0E746A;  /* ≥4,6:1 cả trên --accent-soft (chữ trong viên "due") */
   --accent-hover:#0C645C;
   --accent-soft:#D8EDE9;
   --accent-line:#9CCFC8;
   --on-accent:#FFFFFF;
 
   /* vàng — chỉ dùng cho streak và hộp 5 */
-  --gold:#9C6A22;
+  --gold:#8C5F1F;    /* ≥4,6:1 trên --gold-soft (trước 3,86:1) */
   --gold-soft:#F5E8D2;
 
   /* đúng / sai */
-  --good:#2C7A4B;
+  --good:#2A7548;
   --good-soft:#DCEEE2;
   --bad:#B0402C;
   --bad-soft:#F6E0DB;

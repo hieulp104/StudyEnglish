@@ -58,6 +58,7 @@
   // Commit a grade to the word and write the day's review log.
   function applyGrade(w, grade) {
     var before = w.level;
+    var first = w.reps === 0;   // lần đầu gặp — chưa có gì để "nhớ lại"
     var next = schedulePreview(w, grade);
     w.level = next.level;
     w.ease = next.ease;
@@ -77,7 +78,7 @@
     var justRetired = false;
     if (!w.retired && w.easyStreak >= EASY_TO_RETIRE) { w.retired = true; justRetired = true; }
 
-    noteReview(grade !== "again");
+    noteReview(grade !== "again", first);
 
     /* Một từ được tính là XONG khi nó rời khỏi hôm nay — tức trả lời đúng và
        hạn mới đã sang ngày khác. Bấm Again hay đang ở bước học lần đầu thì
@@ -90,12 +91,17 @@
   }
 
   /* Ghi một lượt ôn vào nhật ký ngày. Tách riêng vì bước học lần đầu cũng
-     phải được tính, dù nó không hề đụng tới lịch giãn cách. */
-  function noteReview(correct) {
+     phải được tính, dù nó không hề đụng tới lịch giãn cách.
+     first = lần đầu tiên gặp từ này. Nó vẫn là một lượt học (đếm vào reviews,
+     streak, biểu đồ), nhưng KHÔNG vào độ chính xác: chưa từng thấy thì không
+     có gì để nhớ đúng hay sai. Trước đây bước này luôn được ghi là "đúng",
+     nên độ chính xác bị thổi phồng. */
+  function noteReview(correct, first) {
     var k = todayKey();
-    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0 };
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0, learn: 0 };
     state.log[k].reviews += 1;
-    if (correct) state.log[k].correct += 1;
+    if (first) state.log[k].learn = (state.log[k].learn || 0) + 1;
+    else if (correct) state.log[k].correct += 1;
     var s = streak();
     if (s > state.best) state.best = s;
   }
@@ -116,12 +122,13 @@
   /* Một bước học: ghi nhận đã gặp, nhưng KHÔNG giãn cách. Từ vẫn ở hộp 1 và
      vẫn đến hạn hôm nay — nó chưa đi đâu cả. */
   function applyLearningStep(w) {
+    var first = w.reps === 0;
     w.reps += 1;
     w.level = 1;
     w.interval = 0;
     w.due = todayKey();
     w.lastReview = todayKey();
-    noteReview(true);
+    noteReview(true, first);
     save();
   }
 
@@ -163,7 +170,7 @@
      ========================================================================= */
   function dayGoal() {
     var k = todayKey();
-    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0 };
+    if (!state.log[k]) state.log[k] = { reviews: 0, correct: 0, goal: 0, done: 0, learn: 0 };
     var e = state.log[k];
     if (e.goal === undefined) e.goal = 0;
     if (e.done === undefined) e.done = 0;

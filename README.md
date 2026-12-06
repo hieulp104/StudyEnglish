@@ -31,8 +31,28 @@ Hướng dẫn sử dụng đầy đủ: **http://localhost:3100/huong-dan**
 | `docker compose logs -f app` | Xem log |
 | `docker compose down -v` | Tắt và **xoá sạch dữ liệu** |
 
-> Cổng lệch mặc định để không đụng dự án khác: **Postgres 5436**, **app 3100**.
-> Đổi trong `docker-compose.yml` nếu máy bạn đã dùng cổng đó.
+> Cổng lệch mặc định để không đụng dự án khác: **Postgres 5438**, **app 3100**,
+> **điện thoại 3101**. Đổi trong `docker-compose.yml` nếu máy bạn đã dùng cổng đó.
+>
+> Postgres và cổng 3100 chỉ mở cho **chính máy này** (`127.0.0.1`) — người ngồi
+> chung Wi-Fi không đọc, không xoá được kho từ. Cổng 3101 mở cho mạng LAN nhưng
+> bắt nhập mã truy cập.
+
+## Dùng trên điện thoại
+
+1. Điện thoại và máy tính cùng một Wi-Fi.
+2. Trên máy tính, mở app → **Backup** → mục **Use on your phone**: có mã truy cập
+   dạng `XXXX-XXXX-XXXX` (cũng in trong `docker compose logs app`).
+3. Trên điện thoại, mở `http://<IP máy tính>:3101` (xem IP bằng `ipconfig`),
+   nhập mã một lần. Trình duyệt nhớ mã một năm.
+
+Lộ mã thì bấm **New code** — mọi điện thoại đã đăng nhập phải nhập lại. Không
+cần dùng điện thoại thì xoá dòng `"3101:3101"` trong `docker-compose.yml`.
+
+Học trên nhiều máy cùng lúc không đè dữ liệu của nhau: mỗi máy chỉ gửi lên
+những gì **nó** đã đổi (từ vừa chấm, vừa thêm, vừa xoá), số lượt ôn trong ngày
+được cộng dồn, và máy nào quay lại tab cũng tự tải thay đổi của máy khác về.
+Mất mạng giữa buổi thì bài ôn được giữ trong trình duyệt, có mạng lại là tự gửi.
 
 ## Sửa code
 
@@ -58,7 +78,7 @@ double-click. App tự nhận ra không có server và chuyển sang lưu trong
 `localStorage` của trình duyệt.
 
 > Hai cách dùng **hai kho dữ liệu tách biệt**. Chuyển qua lại bằng
-> Backup → Copy JSON.
+> Backup → Download .json rồi Import ở bên kia.
 
 ## File sinh ra, không nằm trong Git
 
@@ -81,20 +101,27 @@ docker compose exec db psql -U recall -d recall_vault -c 'SELECT * FROM vault_su
 docker compose exec db psql -U recall -d recall_vault \
   -c "SELECT word, vi, level, due FROM words WHERE due <= to_char(now(),'YYYY-MM-DD') ORDER BY due"
 
-# nạp một bộ từ từ file JSON
-curl -X PUT http://localhost:3100/api/state \
+# thay CẢ KHO bằng một file JSON (force=1: cố ý ghi đè, server vẫn chụp ảnh trước)
+curl -X PUT "http://localhost:3100/api/state?force=1" \
   -H "Content-Type: application/json" --data-binary @technology-vocab.json
 ```
 
 | Endpoint | Việc |
 |---|---|
 | `GET /api/health` | Kiểm tra server và database còn sống |
-| `GET /api/state` | Lấy toàn bộ kho từ + lịch sử học |
-| `PUT /api/state` | Ghi đè toàn bộ, trong một giao dịch (một câu upsert hàng loạt) |
-| `POST /api/state` | Giống PUT — để `sendBeacon` lúc đóng tab dùng được |
+| `GET /api/state` | Lấy toàn bộ kho từ + lịch sử học + số phiên bản `rev`. `?since=<rev>` → chỉ trả `{ same: true }` nếu chưa ai ghi gì |
+| `POST /api/sync` | Cách app ghi: chỉ gửi phần thay đổi (từ đã sửa, id đã xoá, phần chênh của nhật ký). `client` + `seq` chống gửi trùng |
+| `PUT /api/state` | Ghi đè toàn bộ. Phải kèm `"base": <rev hiện tại>` hoặc `?force=1`, không thì 409 |
+| `GET /api/snapshots` | Ảnh chụp tự động (trước khi xoá, trước khi thay cả kho, mỗi ngày một bản; giữ 20) |
+| `POST /api/snapshots/:id/restore` | Khôi phục — cũng làm được trong app: Backup → Server snapshots |
+| `GET`/`POST /api/access` | Xem / đổi mã truy cập cho điện thoại (chỉ ở cổng 3100) |
 | `GET /api/words` | Danh sách từ, sắp theo bảng chữ cái |
 | `POST /api/words` | Thêm hoặc sửa một từ (hoặc một mảng từ) |
 | `GET`/`DELETE /api/words/:id` | Xem hoặc xoá một từ |
+
+Mọi lệnh ghi gửi từ trình duyệt phải cùng nguồn với trang (header `Origin`), nên
+một trang web lạ đang mở không gọi được vào `localhost:3100` để xoá kho. `curl`
+không gửi `Origin` nên vẫn dùng bình thường.
 
 ## Cấu trúc
 
@@ -124,7 +151,7 @@ src/
 │   ├── progress/           # thống kê và biểu đồ
 │   └── today/              # trang chủ
 ├── shared/
-│   ├── storage/            # localStorage + export/import JSON
+│   ├── storage/            # đồng bộ với server, bản sao offline, export/import JSON
 │   ├── speech/             # Web Speech API
 │   ├── motion/             # count-up, ripple, stagger, pill điều hướng
 │   ├── theme/              # chuyển sáng/tối
@@ -163,13 +190,17 @@ Qua hộp 5 thì khoảng cách tự nhân với ease factor.
 ## Sao lưu
 
 Chạy bằng Docker thì dữ liệu nằm trong volume `recall-db-data` của Postgres,
-sống qua mọi lần `docker compose down`. Chỉ mất khi chạy `down -v`.
+sống qua mọi lần `docker compose down`. Chỉ mất khi chạy `down -v` — và kể cả
+lúc đó, trình duyệt nào còn bản sao sẽ tự đưa kho lên lại lần mở sau.
+
+Server tự chụp ảnh toàn bộ kho trước mỗi lần xoá từ, trước khi thay cả kho, và
+mỗi ngày một bản (giữ 20 bản). Khôi phục trong app: **Backup → Server snapshots**.
 
 Chạy bằng file thì dữ liệu nằm trong `localStorage` của đúng một trình duyệt
 trên đúng một máy.
 
-Cách nào cũng nên thỉnh thoảng vào **Backup → Copy JSON** cất một bản — đó là
-thứ duy nhất mang đi được giữa hai chế độ và giữa các máy.
+Cách nào cũng nên thỉnh thoảng vào **Backup → Download .json** cất một bản — đó
+là thứ duy nhất mang đi được giữa hai chế độ.
 
 ## Giấy phép
 

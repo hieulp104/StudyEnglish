@@ -135,5 +135,22 @@ console.log("\nCHUỖI NGÀY HỌC");
   check("đứt quãng thì chỉ tính hôm nay", srs.streak(), 1);
 }
 
+console.log("\nĐỘ CHÍNH XÁC — lần đầu gặp không tính");
+{
+  state.log = {};
+  const k = todayKey();
+  const fresh = newWord({ id: "f1" });
+  srs.applyLearningStep(fresh);       // lần đầu thấy từ mới
+  check("lần đầu gặp: tính là một lượt", state.log[k].reviews, 1);
+  check("…ghi vào learn", state.log[k].learn, 1);
+  check("…nhưng KHÔNG vào correct", state.log[k].correct, 0);
+  srs.applyGrade(fresh, "good");      // lần thứ hai: nhớ lại thật
+  check("lần nhớ lại sau đó thì tính đúng", state.log[k].correct, 1);
+  check("learn không tăng thêm", state.log[k].learn, 1);
+  const fresh2 = newWord({ id: "f2" });
+  srs.applyGrade(fresh2, "again");    // chưa thấy bao giờ mà bấm Again
+  check("Again ở lần đầu gặp cũng chỉ là learn", [state.log[k].reviews, state.log[k].learn, state.log[k].correct], [3, 2, 1]);
+}
+
 console.log(`\n${pass} đạt · ${fail} hỏng\n`);
 process.exit(fail ? 1 : 0);

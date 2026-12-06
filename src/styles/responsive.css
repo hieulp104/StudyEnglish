@@ -1,4 +1,48 @@
 /* ---------- responsive ---------- */
+
+/* BẢNG TỪ THEO BỀ RỘNG THẬT CỦA NÓ
+   Bảng sáu cột cần ~1000px; trừ thanh bên 248px và lề, màn dưới ~1340px là
+   không đủ — mà phần lớn laptop rơi đúng vào khoảng đó. Trước đây .list cắt
+   phần thừa (overflow:hidden) nên cả cụm nút nghe/sao/cờ/sửa/xoá biến mất ở
+   1100px, nút xoá bị xén ở 1280px. Giờ có ba nấc:
+     ≥1340px     sáu cột như cũ
+     1076–1339   loại từ + hộp chồng lên nhau trong một cột → còn năm cột
+     ≤1075       mỗi từ thành một khối, cụm nút đứng riêng bên phải */
+@media (min-width:1076px) and (max-width:1339px){
+  .list-head,.row{grid-template-columns:minmax(0,1.15fr) minmax(0,1.7fr) 82px 104px 184px;gap:12px;padding:11px 14px}
+  .row{grid-template-areas:"word mean pos due acts" "word mean box due acts";row-gap:3px}
+  .row-word{grid-area:word}
+  .row-word b{overflow-wrap:anywhere}
+  .row-mean{grid-area:mean}
+  .row-pos{grid-area:pos;align-self:end}
+  .row-box{grid-area:box;align-self:start}
+  .row-due{grid-area:due}
+  .row-acts{grid-area:acts}
+  .list-head{grid-template-areas:"word mean box due acts"}
+  .list-head > :nth-child(1){grid-area:word}
+  .list-head > :nth-child(2){grid-area:mean}
+  .list-head > :nth-child(3){display:none}
+  .list-head > :nth-child(4){grid-area:box}
+  .list-head > :nth-child(5){grid-area:due}
+  .list-head > :nth-child(6){grid-area:acts}
+}
+@media (max-width:1075px){
+  /* Hàng từ: tên + nghĩa ở trên, ba thông tin phụ dồn chung một dòng ở dưới,
+     cụm nút đứng riêng một cột bên phải. */
+  .list-head{display:none}
+  .row{
+    grid-template-columns:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"word word word acts" "mean mean mean acts" "pos box due acts";
+    gap:6px 10px;padding:14px 15px;align-items:center;
+  }
+  .row-word{grid-area:word}
+  .row-mean{grid-area:mean}
+  .row-pos{grid-area:pos}
+  .row-box{grid-area:box}
+  .row-due{grid-area:due;font-size:12px}
+  .row-due > div{display:inline-block;margin-left:6px}
+  .row-acts{grid-area:acts;align-self:start;flex-wrap:wrap;max-width:110px}
+}
 @media (max-width:900px){
   /* KHUNG TRÊN ĐIỆN THOẠI
      Trước đây cả thanh bên bị ép thành một dải ngang ở đầu trang: cao 140px,
@@ -66,22 +110,6 @@
   .focus-actions{min-width:0}
   .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
 
-  /* Hàng từ: tên + nghĩa ở trên, ba thông tin phụ dồn chung một dòng ở dưới,
-     cụm nút đứng riêng một cột bên phải. */
-  .list-head{display:none}
-  .row{
-    grid-template-columns:auto auto minmax(0,1fr) auto;
-    grid-template-areas:"word word word acts" "mean mean mean acts" "pos box due acts";
-    gap:6px 10px;padding:14px 15px;align-items:center;
-  }
-  .row-word{grid-area:word}
-  .row-mean{grid-area:mean}
-  .row-pos{grid-area:pos}
-  .row-box{grid-area:box}
-  .row-due{grid-area:due;font-size:12px}
-  .row-due > div{display:inline-block;margin-left:6px}
-  .row-acts{grid-area:acts;align-self:start;flex-wrap:wrap;max-width:110px}
-
   .page-head h1{font-size:25px}
   .card-word{font-size:34px}
   .quiz-subject{font-size:27px}
@@ -91,6 +119,12 @@
   .face{padding:24px}
   .summary-stats{grid-template-columns:1fr}
   .bar-line{grid-template-columns:96px minmax(0,1fr) 42px}
+  .forecast{gap:2px}
+  /* Chủ đề: viên "N due" luôn nằm dưới tên — tên dài ngắn khác nhau mà hàng
+     một dòng hàng hai dòng thì trông lổn nhổn. */
+  #tag-chart .lbl{flex-direction:column;align-items:flex-start}
+  #tag-chart .lbl .pill{padding:1px 8px;font-size:11px}
+  .col-chart{gap:4px}
 }
 
 @media (max-width:480px){
@@ -99,6 +133,10 @@
   .rail-foot .field-mini select{width:min(34vw,140px)}
   .head-actions .btn{padding:9px 13px}
   .toolbar select{flex:1 1 calc(50% - 5px);min-width:0}
+  /* Chân hộp thoại: nút giãn ra lấp kín hàng thay vì lổn nhổn ba hàng lệch. */
+  .dlg-foot{gap:8px;padding:12px 16px}
+  .dlg-foot .btn{flex:1 1 auto;padding:9px 12px}
+  .dlg-foot .spacer{margin-right:0}
 }
 
 @media (prefers-reduced-motion:reduce){

@@ -3,8 +3,11 @@
      Hai chỗ dùng:
        · trang Sounds: cả bảng, bấm ô nào nghe từ ví dụ của ô đó
        · bấm vào phiên âm của một từ bất kỳ → hộp thoại liệt kê từng âm
-     Thứ tự và số thứ tự 1–44 giữ đúng như bảng giấy quen thuộc, để người học
-     đối chiếu được. Câu ví dụ đánh dấu phần chữ mang âm bằng [ ].
+     Mảng giữ đúng thứ tự bảng giấy quen thuộc, nhưng trang Sounds chia theo
+     nhóm (nguyên âm đơn / đôi / phụ âm) nên số thứ tự được đánh LẠI theo đúng
+     thứ tự hiện trên màn hình: 1–12, 13–20, 21–44. Giữ số của bảng giấy thì
+     nhóm nguyên âm đọc thành 1, 2, 3, 4, 7, 8… — trông như thiếu ô.
+     Câu ví dụ đánh dấu phần chữ mang âm bằng [ ].
      TTS không đọc được một âm đơn lẻ, nên nút nghe luôn đọc TỪ VÍ DỤ.
      ========================================================================= */
   // [ký hiệu, nhóm, từ ví dụ, gợi ý tiếng Việt]
@@ -83,7 +86,7 @@
   var IPA_SILENT_ALIAS = { "ɡ": 1, "ɝː": 1, "ɝ:": 1, "i:": 1, "u:": 1, "ɜ:": 1, "ɔ:": 1, "ɑ:": 1, "ʧ": 1, "ʤ": 1, "ɫ": 1 };
 
   var IPA_BY = {};
-  IPA_CHART.forEach(function (r, i) { IPA_BY[r[0]] = { sym: r[0], group: r[1], ex: r[2], vi: r[3], n: i + 1 }; });
+  IPA_CHART.forEach(function (r) { IPA_BY[r[0]] = { sym: r[0], group: r[1], ex: r[2], vi: r[3] }; });
   IPA_EXTRA.forEach(function (r) { IPA_BY[r[0]] = { sym: r[0], group: r[1], ex: r[2], vi: r[3] }; });
 
   // "sh[ee]p" → "sh<mark>ee</mark>p" (HTML) hoặc "sheep" (để đọc)
@@ -127,9 +130,9 @@
 
   var GROUP_LABEL = { mono: "vowel", di: "diphthong", cons: "consonant", us: "American", mark: "mark" };
 
-  function soundTile(e, i) {
+  function soundTile(e, i, num) {
     return '<button type="button" class="snd snd-' + e.group + '" data-say="' + esc(exPlain(e.ex)) + '" style="--i:' + (i || 0) + '">' +
-      (e.n ? '<span class="snd-n">' + e.n + "</span>" : "") +
+      (num ? '<span class="snd-n">' + num + "</span>" : "") +
       '<span class="snd-sym">' + esc(e.sym) + "</span>" +
       '<span class="snd-ex">' + exHtml(e.ex) + "</span>" +
       '<span class="snd-vi">' + esc(e.vi) + "</span></button>";
@@ -140,9 +143,11 @@
     if (soundsDrawn) return;
     soundsDrawn = true;
     function pick(g) { return IPA_CHART.map(function (r) { return IPA_BY[r[0]]; }).filter(function (e) { return e.group === g; }); }
-    $("#snd-mono").innerHTML = pick("mono").map(soundTile).join("");
-    $("#snd-di").innerHTML = pick("di").map(soundTile).join("");
-    $("#snd-cons").innerHTML = pick("cons").map(soundTile).join("");
+    var no = 0;   // đánh số liền mạch qua cả ba nhóm, theo thứ tự hiện ra
+    function tiles(list) { return list.map(function (e, i) { no++; return soundTile(e, i, no); }).join(""); }
+    $("#snd-mono").innerHTML = tiles(pick("mono"));
+    $("#snd-di").innerHTML = tiles(pick("di"));
+    $("#snd-cons").innerHTML = tiles(pick("cons"));
     $("#snd-us").innerHTML = IPA_EXTRA.filter(function (r) { return r[1] === "us"; })
       .map(function (r, i) { return soundTile(IPA_BY[r[0]], i); }).join("");
     $("#snd-marks").innerHTML = IPA_EXTRA.filter(function (r) { return r[1] === "mark"; })
