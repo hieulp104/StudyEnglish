@@ -80,11 +80,11 @@
   });
   $("#reset-demo").addEventListener("click", function () {
     confirmThen(
-      "Load the Technology deck?",
-      "This replaces everything in your vault with the 133 Technology words for IELTS Speaking, spread over 15 days so they do not all fall due at once.",
-      "Load 133 words",
+      "Load the First Job deck?",
+      "This replaces everything in your vault with " + STARTER_COUNT + " workplace phrases from Starting Your First Job (B1\u2013C1). B1 opens today, B2 tomorrow and C1 the day after.",
+      "Load " + STARTER_COUNT + " phrases",
       function () {
-        seed(); $("#dlg-data").close(); toast("133 Technology words loaded"); go("today");
+        seed(); $("#dlg-data").close(); toast(STARTER_COUNT + " First Job phrases loaded"); go("today");
       }
     );
   });
@@ -121,16 +121,54 @@
   // Today shortcuts
   $("#resume-session").addEventListener("click", resumeSession);
   $("#start-flash").addEventListener("click", function () { quickStart("flash"); });
-  $("#start-quiz").addEventListener("click", function () { quickStart("quiz"); });
-  $("#start-listen").addEventListener("click", function () { quickStart("listen"); });
+  $("#start-quiz").addEventListener("click", function () { startStep("quiz"); });
+  $("#start-listen").addEventListener("click", function () { startStep("listen"); });
+  $("#next-set").addEventListener("click", function () { runFlowStep("nextset"); });
+
+  /* Bước 2 (quiz) và 3 (listening): hỏi lại đúng bộ đang học, trọn bộ, rồi
+     đánh dấu bước xong (finishSession → markStep). Ngày trống thì không có bộ
+     nào — hai nút này thành luyện thêm như flashcards. */
+  function startStep(kind) {
+    var flow = dayFlow(speech.supported);
+    if (flowIdle(flow)) return quickStart(kind);
+    if (!flow.done[0]) { toast("Finish step 1 first — flashcards for today's words"); return; }
+    if (kind === "listen" && !flow.done[1]) { toast("Do the quiz first, then the listening drill"); return; }
+    startSession(kind, {
+      pool: flow.set, limit: flow.set.length, step: kind, round: flow.round,
+      dir: $("#dir-pick").value || "en-vi"
+    });
+  }
+
+  /* Làm bước kế tiếp mà dayFlow chỉ ra — dùng chung cho trang chủ và màn tổng kết. */
+  function runFlowStep(next) {
+    if (next === "quiz" || next === "listen") return startStep(next);
+    if (next === "nextset") {
+      var ns = pullNextSet();
+      // Bấm từ màn tổng kết phiên thì dọn màn đó trước khi về trang chủ.
+      if (!session.active && !$("#review-session").hidden) endSession(true);
+      if (!ns) { toast("No more new sets — just reviews from here"); go("today"); return; }
+      toast((ns.label ? ns.label + " · " : "") + ns.words.length + " new words moved to today");
+      go("today");
+      return;
+    }
+    quickStart(next === "flash" ? "flash" : session.mode || "flash");
+  }
   function quickStart(mode) {
     var due = dueWords();
-    var pool = due.length ? due : activeWords();
+    // Hết từ đến hạn thì ôn trước hạn những từ ĐÃ HỌC. Từ mới của các ngày sau
+    // (B2 mai, C1 ngày kia) để yên đúng ngày của nó — kéo ra lúc này là dạy
+    // trước bài ngày mai mà người học không hề chọn. Muốn học trước thì bấm
+    // chip chủ đề. Kho chưa học từ nào thì mới lấy từ mới.
+    var seen = activeWords().filter(function (w) { return w.reps > 0; });
+    var pool = due.length ? due : (seen.length ? seen : activeWords());
+    // Ôn những từ chưa tới hạn là luyện thêm: nhớ đúng thì lịch giữ nguyên.
+    var practice = !due.length && seen.length;
     if (!pool.length) { toast("Add a word first"); return; }
     // Phiên không dài quá phần còn lại của kế hoạch ngày; xong kế hoạch thì
     // vẫn cho ôn tiếp, chỉ nói rõ đó là phần làm thêm.
     var left = planLeft();
-    if (!due.length) toast("Nothing due — reviewing ahead of schedule");
+    if (practice) toast("Nothing due — practice only, your review dates stay put");
+    else if (!due.length) toast("Nothing due — reviewing ahead of schedule");
     else if (!left) toast("Today's plan is done — this one is extra");
     startSession(mode, { pool: pool, limit: left ? Math.min(20, left) : 20, capNew: true, dir: $("#dir-pick").value || "en-vi" });
   }
@@ -139,7 +177,11 @@
     var tag = b.dataset.topic;
     var pool = activeWords().filter(function (w) { return w.tags.indexOf(tag) > -1; });
     var dueIn = pool.filter(isDue);
-    startSession("flash", { pool: dueIn.length ? dueIn : pool, limit: 20, capNew: true });
+    // Cùng luật với quickStart: hết từ đến hạn thì ôn trước những từ ĐÃ HỌC của
+    // chủ đề này. Chỉ khi chủ đề chưa học từ nào (vd. bấm chip C1 lúc mới xong
+    // B1) mới là học trước bài mới — người học đã tự chọn đúng chủ đề đó.
+    var seenIn = pool.filter(function (w) { return w.reps > 0; });
+    startSession("flash", { pool: dueIn.length ? dueIn : (seenIn.length ? seenIn : pool), limit: 20, capNew: true });
   });
 
   // Review setup
@@ -155,7 +197,8 @@
     endSession(); go("today");
   });
   $("#sum-home").addEventListener("click", function () { endSession(); go("today"); });
-  $("#sum-again").addEventListener("click", function () { quickStart(session.mode || "flash"); });
+  // Nút chính ở màn tổng kết: đi tiếp đúng bước kế của bộ đang học.
+  $("#sum-again").addEventListener("click", function () { runFlowStep(this.dataset.next || "flash"); });
 
   // Flashcard
   $("#reveal-btn").addEventListener("click", flip);
@@ -183,14 +226,40 @@
   $("#q-subject").addEventListener("click", function (e) {
     if (e.target.closest("#listen-orb") && session.item) speak(session.item.word.word, $("#listen-orb"));
   });
+  /* GÕ SAI THÌ GỢI TỪNG CHỮ, KHÔNG LỘ ĐÁP ÁN
+     Giữ nguyên phần đã gõ đúng, thêm đúng MỘT chữ cái ngay sau chỗ sai đầu
+     tiên, rồi để người học tự gõ tiếp. Tự bật ra được phần còn lại mới là
+     nhớ; đọc đáp án thì chỉ là nhận ra. Không gõ nổi nữa thì vẫn có nút
+     "I don't know". Số chữ đã gợi quyết định nút chấm được gợi ý (answerQuiz). */
+  function normTyped(s) { return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
   $("#q-type-row").addEventListener("submit", function (e) {
     e.preventDefault();
     if (session.answered) return;
-    var val = $("#q-input").value.trim().toLowerCase();
-    if (!val) return;
-    var target = session.item.word.word.toLowerCase();
+    var input = $("#q-input");
+    // Ô trống mà vẫn bấm Check = "không nhớ chữ nào" → gợi chữ cái đầu tiên.
+    var val = normTyped(input.value);
+    var target = normTyped(session.item.word.word);
     session.correctText = session.item.word.word;
-    answerQuiz(val === target || (target.length > 5 && val === target.replace(/s$/, "")), null);
+    if (val === target || (target.length > 5 && val === target.replace(/s$/, ""))) return answerQuiz(true, null);
+
+    var p = 0;                                   // độ dài phần đúng tính từ đầu
+    while (p < val.length && p < target.length && val.charAt(p) === target.charAt(p)) p++;
+    // Gợi một dấu cách hay gạch nối chẳng giúp nhớ gì — kèm luôn chữ cái sau nó.
+    var add = target.charAt(p);
+    while (add && !/[a-z0-9]$/.test(add) && p + add.length < target.length) add += target.charAt(p + add.length);
+    session.hints = (session.hints || 0) + 1;
+    input.value = target.slice(0, p) + add;
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) { /* bỏ qua */ }
+
+    var wrong = val.slice(p), shown = add.replace(/^[^a-z0-9]+/, "");
+    $("#q-hint").innerHTML =
+      '<span class="th-try"><span class="th-ok">' + esc(target.slice(0, p)) + "</span>" +
+        (wrong ? "<s>" + esc(wrong) + "</s>" : "") + "</span>" +
+      '<span class="th-msg">' + (shown
+        ? "Next letter <b>" + esc(shown) + "</b> added — keep typing."
+        : "Extra letters removed — check again.") + "</span>";
+    $("#q-hint").hidden = false;
   });
   $("#q-verdict").addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");

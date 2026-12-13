@@ -163,6 +163,8 @@
                 <input type="text" id="q-input" placeholder="Type the missing word" autocapitalize="off" autocorrect="off" spellcheck="false">
                 <button class="btn btn-primary" type="submit" id="q-check">Check</button>
               </form>
+              <!-- Gõ sai: chỉ chỗ sai đầu tiên + chữ cái kế tiếp, không lộ cả đáp án -->
+              <p class="type-hint" id="q-hint" hidden aria-live="polite"></p>
               <button class="btn btn-ghost" id="q-dunno" style="margin-top:14px;width:100%">I don&#39;t know &mdash; show me</button>
               <div id="q-verdict"></div>
               <!-- Thẻ từ mới: nghe mẫu rồi nói theo, ngay dưới phần nghĩa -->

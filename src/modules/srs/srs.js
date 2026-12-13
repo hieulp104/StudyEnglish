@@ -14,6 +14,7 @@
        and that is exactly how leeches survive in a deck.
      • "Again" schedules the word for later in the same session rather than a
        future day — relearning works best while the failure is still fresh.
+       Once relearned it stays in box 1 and comes back after 1 day.
      ========================================================================= */
   var BOX = [0, 1, 3, 7, 16, 35];      // base interval in days, indexed by box 1..5
   var MAX_BOX = 5;
@@ -48,6 +49,19 @@
     if (w.retired && (grade === "good" || grade === "easy")) {
       if (grade === "easy") ease = Math.min(EASE_MAX, ease + 0.15);
       return { level: level, ease: ease, interval: Math.min(RECHECK_MAX, Math.max(RECHECK_FIRST, interval * 2)), retired: true };
+    }
+
+    /* QUÊN RỒI NHỚ LẠI → MAI GẶP LẠI
+       Từ vừa bấm Again thì rơi về hộp 1 và học lại ngay trong buổi. Nhớ lại
+       được rồi cũng KHÔNG nhảy lên hộp 2 (3 ngày): vài phút trước nó còn quên,
+       nên phải đi đúng khoảng của hộp 1 — 1 ngày sau quay lại. Nhận ra bằng
+       dấu vết trên chính từ (đã ôn, khoảng cách 0, có lần quên), nên thoát
+       phiên giữa chừng rồi ôn lại ở phiên khác cũng ra cùng kết quả. */
+    var relearn = !w.retired && (w.reps || 0) > 0 && !(interval > 0) && (w.lapses || 0) > 0;
+    if (relearn && grade !== "again") {
+      if (grade === "hard") ease = Math.max(EASE_MIN, ease - 0.15);
+      if (grade === "easy") ease = Math.min(EASE_MAX, ease + 0.15);
+      return { level: 1, ease: ease, interval: BOX[1], retired: false, relearned: true };
     }
 
     if (grade === "again") {
@@ -130,6 +144,7 @@
     return {
       up: next.level > before,
       down: grade === "again",
+      relearned: !!next.relearned,           // vừa quên giờ nhớ lại — mai gặp lại
       retired: !wasRetired && next.retired,   // vừa được rút
       kept: wasRetired && next.retired,       // kiểm tra lại: vẫn nhớ, rút tiếp
       back: wasRetired && !next.retired       // kiểm tra lại: phải quay về vòng ôn
@@ -258,8 +273,9 @@
     if (e.done === undefined) e.done = 0;
     // Chốt lúc chưa làm gì. Trước lượt ôn đầu tiên thì chỉ được HẠ xuống (vd.
     // vừa xoá bớt từ, hay mục tiêu còn tính theo luật cũ "ôn hết").
+    // Bộ kéo về sớm (pullNextSet) đã nằm riêng trong e.pulled — trừ ra kẻo đếm hai lần.
     if (!e.reviews) {
-      var g = dayPlan().goal;
+      var g = Math.max(0, dayPlan().goal - (e.pulled || 0));
       if (!e.goal || g < e.goal) e.goal = g;
     }
     // dayPlan() không bao giờ vượt mức này, nên số lớn hơn chắc chắn là mục
@@ -268,10 +284,13 @@
     return e;
   }
 
+  /* Khối lượng cả ngày = phần chốt lúc đầu ngày + các bộ đã kéo về sớm. */
+  function planTotal(e) { return (e.goal || 0) + (e.pulled || 0); }
+
   /* Số từ còn lại trong kế hoạch hôm nay. Không vượt số từ đang đến hạn. */
   function planLeft() {
     var e = dayGoal();
-    return Math.max(0, Math.min(dueWords().length, e.goal - e.done));
+    return Math.max(0, Math.min(dueWords().length, planTotal(e) - e.done));
   }
   function activeWords() { return state.words.filter(function (w) { return !w.retired; }); }
   function retiredWords() { return state.words.filter(function (w) { return w.retired; }); }
@@ -306,3 +325,115 @@
     return n;
   }
 
+  /* =========================================================================
+     MỘT BỘ = BA BƯỚC, XONG RỒI MỚI SANG BỘ SAU
+
+       1. Flashcards — học/ôn hết kế hoạch hôm nay. Chấm thật, có giãn cách.
+       2. Quiz       — hỏi lại đúng bộ vừa học.
+       3. Listening  — nghe rồi gõ lại đúng bộ đó.
+
+     Xong cả ba, người học TỰ bấm "Start next set" để kéo bộ của ngày sau về
+     học luôn hôm nay. Không tự nhảy: kéo về là chủ ý của người học, không phải
+     phần thưởng app tự phát.
+
+     Bước 2 và 3 là LUYỆN THÊM trên những từ vừa xếp lịch xong. Trả lời đúng
+     KHÔNG đẩy lịch đi xa hơn (session.js → recordAnswer): nhớ được một từ vừa
+     học vài phút trước chẳng nói gì về trí nhớ dài hạn. Trả lời sai thì quên
+     là quên — đi đúng luật Again: hộp 1, học lại ngay, mai gặp lại.
+
+     Lưu trong nhật ký ngày, đồng bộ qua server như các con số khác:
+       round   số bộ đã kéo về hôm nay (0 = bộ vốn có của ngày)
+       pulled  tổng số từ đã kéo về — cộng vào khối lượng ngày (planTotal)
+       steps   bước 2, 3 đã xong — 2 bit cho mỗi bộ, nên chỉ cộng dồn (OR)
+       setIds  id các từ của bộ vừa kéo về, để bước 2, 3 hỏi đúng bộ đó
+     ========================================================================= */
+  var MAX_ROUNDS = 14;      // 2 bit mỗi bộ → 30 bit, vẫn nằm gọn trong INTEGER
+
+  function stepBit(round, kind) { return 1 << (2 * round + (kind === "listen" ? 1 : 0)); }
+
+  /* Các từ của bộ đang học. Bộ vốn có của ngày = mọi từ đã học/ôn hôm nay.
+     Bộ kéo về = đúng những từ đã kéo (setIds), kể cả khi chúng đã xếp lịch xong. */
+  function roundSet(e) {
+    if (!(e.round > 0)) {
+      var t = todayKey();
+      return activeWords().filter(function (w) { return w.lastReview === t; });
+    }
+    var ids = {};
+    String(e.setIds || "").split(",").forEach(function (id) { if (id) ids[id] = true; });
+    return activeWords().filter(function (w) { return ids[w.id]; });
+  }
+
+  /* Tên ngắn cho một bộ: thẻ chung của cả bộ mà ít từ nhất trong kho mang —
+     tức thẻ cụ thể nhất ("B2" chứ không phải "First Job"). */
+  function setLabel(words) {
+    if (!words.length) return "";
+    var common = words[0].tags.filter(function (t) {
+      return words.every(function (w) { return w.tags.indexOf(t) > -1; });
+    });
+    var best = "", bestN = Infinity;
+    common.forEach(function (t) {
+      var n = state.words.filter(function (w) { return w.tags.indexOf(t) > -1; }).length;
+      if (n < bestN) { best = t; bestN = n; }
+    });
+    return best;
+  }
+
+  /* Bộ kế tiếp = các từ CHƯA HỌC có ngày hẹn sớm nhất sau hôm nay. */
+  function nextSetInfo() {
+    var t = todayKey(), first = "";
+    activeWords().forEach(function (w) {
+      if (w.reps === 0 && w.due > t && (!first || w.due < first)) first = w.due;
+    });
+    if (!first) return null;
+    var words = activeWords().filter(function (w) { return w.reps === 0 && w.due === first; });
+    return { due: first, words: words, label: setLabel(words) };
+  }
+
+  /* Tiến độ ba bước của bộ đang học.
+     hasListen = máy có đọc được tiếng không; không thì bỏ bước 3.
+     next: "flash" | "quiz" | "listen" | "nextset" | null (hết việc, hết bộ). */
+  function dayFlow(hasListen) {
+    var e = dayGoal();
+    var round = e.round || 0;
+    var set = roundSet(e);
+    var left = planLeft();
+    var steps = e.steps || 0;
+    // Bộ rỗng (hôm nay không có gì đến hạn) thì không có gì để quiz hay nghe.
+    var d1 = left === 0;
+    var d2 = !set.length || (steps & stepBit(round, "quiz")) !== 0;
+    var d3 = !hasListen || !set.length || (steps & stepBit(round, "listen")) !== 0;
+    var next = !d1 ? "flash" : !d2 ? "quiz" : !d3 ? "listen" : "nextset";
+    var ns = next === "nextset" && round < MAX_ROUNDS ? nextSetInfo() : null;
+    if (next === "nextset" && !ns) next = null;
+    return { round: round, set: set, left: left, done: [d1, d2, d3], next: next, nextSet: ns };
+  }
+
+  /* Ghi nhận một bước luyện thêm đã xong — chỉ khi vẫn đang ở đúng bộ đó. */
+  function markStep(round, kind) {
+    var e = dayGoal();
+    if ((e.round || 0) !== round) return;
+    e.steps = (e.steps || 0) | stepBit(round, kind);
+    save();
+  }
+
+  /* Kéo bộ kế tiếp về hôm nay. Các bộ sau dời lên cùng một khoảng, nên vẫn
+     mỗi ngày một bộ như cũ — chỉ là cả lịch học từ mới đi nhanh hơn. Từ đã
+     học thì giữ nguyên ngày ôn: lịch giãn cách không bao giờ bị đụng tới.
+
+     pulled nuốt luôn phần làm vượt kế hoạch (từ quên lúc luyện thêm rồi học
+     lại cũng tính là "xong"), để kế hoạch của bộ mới vừa đúng bằng số từ của
+     nó. Chỉ tăng, nên hai máy gộp bằng số lớn hơn là đúng. */
+  function pullNextSet() {
+    var ns = nextSetInfo();
+    if (!ns) return null;
+    var t = todayKey(), shift = daysBetween(ns.due, t);
+    activeWords().forEach(function (w) {
+      if (w.reps === 0 && w.due > t) w.due = addDaysKey(w.due, -shift);
+    });
+    var e = dayGoal();
+    e.round = (e.round || 0) + 1;
+    e.pulled = Math.max(e.pulled || 0, e.done - (e.goal || 0)) + ns.words.length;
+    e.setIds = ns.words.map(function (w) { return w.id; }).join(",");
+    save();
+    return ns;
+  }

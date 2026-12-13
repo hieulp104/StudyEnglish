@@ -5,11 +5,6 @@ recall-vault.html
 recall-vault-local.html
 docs/huong-dan-su-dung.html
 
-# ---- Sinh ra bởi `node scripts/make-tech-deck.mjs` -----------------------
-# File này nhúng ngày đến hạn tính từ hôm nay, nên nội dung đổi mỗi ngày.
-# Bản nguồn thật nằm ở scripts/ và src/modules/vocabulary/sample-deck.js
-technology-vocab.json
-
 # ---- Phụ thuộc ----------------------------------------------------------
 node_modules/
 

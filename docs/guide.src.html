@@ -139,11 +139,11 @@ docker compose up -d</code></pre>
   <ol class="steps">
     <li>
       <strong>Nhìn con số xanh to ở giữa màn hình.</strong> Đó là số từ còn lại trong kế hoạch hôm nay.
-      App đã nạp sẵn 133 từ chủ đề Technology và <em>cố tình</em> chỉ đưa ra 9 từ mới mỗi buổi,
-      nên đừng lo vì sao ít.
+      App đã nạp sẵn 21 cụm từ công sở “Starting Your First Job” và <em>cố tình</em> mỗi ngày chỉ mở một mức
+      (B1 hôm nay, B2 ngày mai, C1 ngày kia), tối đa 9 từ mới mỗi buổi, nên đừng lo vì sao ít.
     </li>
     <li>
-      <strong>Bấm <code>Start flashcards</code>.</strong> Thanh bên trái biến mất, chỉ còn một tấm thẻ.
+      <strong>Bấm <code>Flashcards</code> (bước 1).</strong> Thanh bên trái biến mất, chỉ còn một tấm thẻ.
       Đó là chủ ý — lúc học thì không nên có gì khác để nhìn.
     </li>
     <li>
@@ -183,9 +183,9 @@ docker compose up -d</code></pre>
         nhớ lâu hơn hẳn 5 tiếng dồn vào một hôm. Hết thì nghỉ.</td>
       </tr>
       <tr>
-        <td><strong>“Sao hôm nay chỉ có 9 từ mà không phải cả 133?”</strong></td>
-        <td>Tôi rải hạn ôn 9 từ mỗi ngày trong 15 ngày. Nếu đổ hết 133 từ vào hôm nay thì
-        ba ngày sau bạn sẽ có 133 từ đến hạn cùng một buổi, và sẽ bỏ cuộc.</td>
+        <td><strong>“Sao hôm nay chỉ có 7 cụm mà không phải cả 21?”</strong></td>
+        <td>Mỗi ngày mở một mức: 7 cụm B1 hôm nay, 8 cụm B2 ngày mai, 6 cụm C1 ngày kia. Dễ trước khó sau,
+        và các lượt ôn sau này cũng rải ra thay vì dồn cả 21 cụm vào cùng một buổi.</td>
       </tr>
       <tr>
         <td><strong>“Bấm Good hết cho nhanh được không?”</strong></td>
@@ -228,12 +228,12 @@ docker compose up -d</code></pre>
       <tr>
         <td><strong>Ngày 2</strong></td>
         <td>Lại làm hết <em>Due today</em>. Lần này bạn sẽ gặp lại vài từ hôm qua — để ý xem
-        mình còn nhớ không. Xong thử bấm <strong>Quiz me instead</strong> cho biết mặt.</td>
+        mình còn nhớ không. Xong flashcards thì làm tiếp bước 2 <strong>Quiz</strong> và bước 3 <strong>Listening</strong>.</td>
       </tr>
       <tr>
         <td><strong>Ngày 3</strong></td>
-        <td>Làm <em>Due today</em>, rồi thử <strong>Listening drill</strong> — nghe rồi gõ lại chính tả.
-        Khó hơn hẳn, và đó chính là kỹ năng yếu nhất của phần lớn người Việt.
+        <td>Làm đủ ba bước. Bước 3 <strong>Listening</strong> — nghe rồi gõ lại chính tả — khó hơn hẳn,
+        và đó chính là kỹ năng yếu nhất của phần lớn người Việt.
         Bắt đầu thêm 2–3 từ của riêng bạn bằng nút <strong>Add word</strong>.</td>
       </tr>
     </tbody>
@@ -261,13 +261,15 @@ docker compose up -d</code></pre>
           <tr><td><strong>+N beyond today's plan</strong></td><td>Bạn đã làm vượt kế hoạch.</td></tr>
         </tbody>
       </table>
-      <p>Ba nút bên phải mở phiên ôn với phần còn lại của kế hoạch (mỗi phiên tối đa 20 từ). Xong kế hoạch rồi vẫn bấm được — app chỉ báo đó là phần làm thêm:</p>
+      <p>Ba nút bên phải là <strong>ba bước của bộ hôm nay</strong>, làm theo thứ tự. Bước kế tiếp là nút xanh to, bước chưa tới lượt bị khoá, bước đã xong có dấu tích (vẫn bấm được để luyện thêm):</p>
       <ul>
-        <li><strong>Start flashcards</strong> — thẻ lật, bạn tự chấm. Dùng cái này hằng ngày.</li>
-        <li><strong>Quiz me instead</strong> — trắc nghiệm và điền từ.</li>
-        <li><strong>Listening drill</strong> — nghe rồi gõ lại chính tả.</li>
+        <li><strong>1 · Flashcards</strong> — học/ôn hết kế hoạch hôm nay. Thẻ lật, bạn tự chấm; điểm này quyết định lịch ôn.</li>
+        <li><strong>2 · Quiz</strong> — trắc nghiệm và điền từ trên đúng bộ vừa học.</li>
+        <li><strong>3 · Listening</strong> — nghe rồi gõ lại chính tả, cũng đúng bộ đó.</li>
       </ul>
-      <p>Khi không còn từ nào đến hạn, con số về 0 và app cho biết từ tiếp theo quay lại lúc nào. Không cần cố ôn thêm — giãn cách đang làm việc của nó.</p>
+      <p>Bước 2 và 3 là <strong>luyện thêm</strong>: trả lời đúng thì lịch ôn giữ nguyên (nhớ được một từ vừa học vài phút trước chưa nói gì về trí nhớ dài hạn), trả lời sai thì từ đó tính là quên — học lại ngay và mai gặp lại.</p>
+      <p>Xong cả ba bước thì hiện nút <strong>Start next set</strong>: bấm thì bộ của ngày mai (ví dụ 8 cụm B2) được kéo về học luôn hôm nay, các bộ sau dời lên một ngày. App không tự nhảy — bạn bấm mới sang. Từ đã học vẫn giữ đúng ngày ôn của nó.</p>
+      <p>Khi không còn từ nào đến hạn và không còn bộ nào để mở, con số về 0 và app cho biết từ tiếp theo quay lại lúc nào. Không cần cố ôn thêm — giãn cách đang làm việc của nó.</p>
 
       <h3>Dải bốn ô thống kê</h3>
       <table class="tbl">
@@ -321,7 +323,7 @@ docker compose up -d</code></pre>
       <table class="tbl">
         <thead><tr><th>Nút</th><th>Bấm khi nào</th><th>Hậu quả</th></tr></thead>
         <tbody>
-          <tr><td><span class="grade g-again">Again</span> <kbd>1</kbd></td><td>Không nhớ ra, hoặc nhớ sai.</td><td>Rơi thẳng về hộp 1 và <strong>quay lại ngay trong phiên này</strong>.</td></tr>
+          <tr><td><span class="grade g-again">Again</span> <kbd>1</kbd></td><td>Không nhớ ra, hoặc nhớ sai.</td><td>Rơi thẳng về hộp 1 và <strong>quay lại ngay trong phiên này</strong>. Nhớ lại được rồi thì <strong>1 ngày sau</strong> gặp lại.</td></tr>
           <tr><td><span class="grade g-hard">Hard</span> <kbd>2</kbd></td><td>Nhớ ra nhưng phải nghĩ lâu.</td><td>Giữ nguyên hộp, rút ngắn khoảng cách.</td></tr>
           <tr><td><span class="grade g-good">Good</span> <kbd>3</kbd></td><td>Nhớ bình thường. Nút dùng nhiều nhất.</td><td>Lên một hộp, khoảng cách giãn ra.</td></tr>
           <tr><td><span class="grade g-easy">Easy</span> <kbd>4</kbd></td><td>Bật ra ngay, không cần nghĩ.</td><td>Lên một hộp và giãn thêm nữa.</td></tr>
@@ -433,7 +435,7 @@ docker compose up -d</code></pre>
     <li><strong>Server snapshots</strong> — các bản server tự chụp trước khi xoá từ, trước khi thay cả kho, và mỗi ngày một bản (giữ 20 bản). <strong>Restore</strong> đưa kho về đúng bản đó; kho hiện tại được chụp lại trước, nên khôi phục nhầm cũng quay lại được.</li>
     <li><strong>Use on your phone</strong> — địa chỉ và mã truy cập cho điện thoại. <strong>New code</strong> đổi mã; máy đã đăng nhập bằng mã cũ sẽ phải nhập lại.</li>
     <li><strong>Delete every word</strong> (đỏ) — xoá sạch kho, bắt đầu lại từ con số không. <strong>Delete retired</strong> chỉ xoá các từ đã rút.</li>
-    <li><strong>Load the Technology deck</strong> (xanh) — nạp lại 133 từ chủ đề Technology, rải 9 từ mỗi ngày trong 15 ngày</li>
+    <li><strong>Load the First Job deck</strong> (xanh) — nạp lại 21 cụm từ “Starting Your First Job”: B1 hôm nay, B2 ngày mai, C1 ngày kia</li>
   </ul>
 
   <h2 id="phone">Dùng trên điện thoại và nhiều máy</h2>

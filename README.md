@@ -19,8 +19,10 @@ docker compose up -d
 
 Mở **http://localhost:3100**. Lần đầu mất khoảng một phút để tải image Postgres.
 
-Kho từ khởi động sẵn 133 từ chủ đề Technology cho IELTS Speaking, rải 9 từ mỗi
-ngày trong 15 ngày. Muốn nạp lại bất cứ lúc nào: **Backup → Load the Technology deck**.
+Kho từ khởi động sẵn 21 cụm từ công sở **Starting Your First Job** (mức B1–C1, IPA
+giọng Mỹ): B1 mở hôm nay, B2 ngày mai, C1 ngày kia. Muốn nạp lại bất cứ lúc nào:
+**Backup → Load the First Job deck**. Sửa bộ từ trong `scripts/make-deck.mjs`
+rồi chạy `npm run deck && npm run build`.
 
 Hướng dẫn sử dụng đầy đủ: **http://localhost:3100/huong-dan**
 

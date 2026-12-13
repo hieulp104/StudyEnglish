@@ -46,7 +46,12 @@ CREATE TABLE IF NOT EXISTS study_log (
   correct INTEGER NOT NULL DEFAULT 0,
   goal    INTEGER NOT NULL DEFAULT 0,   -- khoi luong chot luc mo app dau ngay
   done    INTEGER NOT NULL DEFAULT 0,   -- so tu da roi khoi hom nay
-  learn   INTEGER NOT NULL DEFAULT 0    -- luot gap tu moi lan dau: tinh vao reviews, KHONG tinh vao do chinh xac
+  learn   INTEGER NOT NULL DEFAULT 0,   -- luot gap tu moi lan dau: tinh vao reviews, KHONG tinh vao do chinh xac
+  -- Ba buoc moi bo + keo bo cua ngay sau ve som (src/modules/srs/srs.js)
+  round   INTEGER NOT NULL DEFAULT 0,   -- so bo da keo ve hom nay
+  pulled  INTEGER NOT NULL DEFAULT 0,   -- tong so tu da keo ve, cong vao khoi luong ngay
+  steps   INTEGER NOT NULL DEFAULT 0,   -- buoc quiz/listening da xong, 2 bit moi bo
+  set_ids TEXT    NOT NULL DEFAULT ''   -- id cac tu cua bo vua keo ve
 );
 
 -- Vài giá trị lẻ (chuỗi ngày dài nhất...) không đáng dựng bảng riêng.

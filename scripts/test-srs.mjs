@@ -29,11 +29,16 @@ const dayOffsetKey = (n) => {
 };
 const daysBetween = (a, b) =>
   Math.round((new Date(a + "T00:00:00") - new Date(b + "T00:00:00")) / 86400000);
+const addDaysKey = (key, n) => {
+  const d = new Date(key + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return todayKey(d);
+};
 const state = { words: [], log: {}, best: 0 };
 const save = () => {};
 
 const load = new Function(
-  "state", "todayKey", "dayOffsetKey", "daysBetween", "save", "out",
+  "state", "todayKey", "dayOffsetKey", "daysBetween", "addDaysKey", "save", "out",
   src + `
   out.schedulePreview = schedulePreview;
   out.applyGrade = applyGrade;
@@ -49,10 +54,14 @@ const load = new Function(
   out.LEARN_STEPS = LEARN_STEPS;
   out.LEECH_LAPSES = LEECH_LAPSES;
   out.RECHECK_FIRST = RECHECK_FIRST;
-  out.REVIEW_PER_DAY = REVIEW_PER_DAY;`
+  out.REVIEW_PER_DAY = REVIEW_PER_DAY;
+  out.dayFlow = dayFlow;
+  out.markStep = markStep;
+  out.pullNextSet = pullNextSet;
+  out.nextSetInfo = nextSetInfo;`
 );
 const srs = {};
-load(state, todayKey, dayOffsetKey, daysBetween, save, srs);
+load(state, todayKey, dayOffsetKey, daysBetween, addDaysKey, save, srs);
 
 /* ---- khung test tí hon ---- */
 let pass = 0, fail = 0;
@@ -238,6 +247,93 @@ console.log("\nKẾ HOẠCH NGÀY — trả nợ dần");
   check("mục tiêu luật cũ dù đã ôn dở cũng bị chặn ở 35 + 9", srs.dayGoal().goal, 44);
   state.log[todayKey()] = { reviews: 4, correct: 4, goal: 25, done: 4, learn: 0 };
   check("còn lại trong kế hoạch = mục tiêu − đã xong", srs.planLeft(), 21);
+  state.words = []; state.log = {};
+}
+
+console.log("\nQUÊN RỒI NHỚ LẠI → MAI GẶP LẠI");
+{
+  state.log = {};
+  const w = newWord({ level: 4, interval: 16, reps: 7, ease: 2.5 });
+  srs.applyGrade(w, "again");
+  check("Again: về hộp 1, học lại ngay hôm nay", [w.level, w.interval, daysFromToday(w.due)], [1, 0, 0]);
+  const r = srs.applyGrade(w, "good");
+  check("nhớ lại được → vẫn hộp 1, 1 ngày sau quay lại", [w.level, w.interval, daysFromToday(w.due)], [1, 1, 1]);
+  check("…và báo là vừa học lại", r.relearned, true);
+  const e = newWord({ level: 3, interval: 0, reps: 6, lapses: 2 });
+  check("bấm Easy lúc học lại cũng chỉ 1 ngày", srs.schedulePreview(e, "easy").interval, 1);
+  check("bấm Hard lúc học lại cũng 1 ngày", srs.schedulePreview(e, "hard").interval, 1);
+  check("Again lần nữa thì vẫn học lại trong buổi", srs.schedulePreview(e, "again").interval, 0);
+  const n = newWord();
+  srs.applyGrade(n, "again");                 // từ mới, quên ngay lúc học
+  srs.applyLearningStep(n);
+  srs.applyGrade(n, "good");
+  check("từ mới từng quên lúc học → mai gặp lại", daysFromToday(n.due), 1);
+  const clean = newWord();
+  srs.applyLearningStep(clean);
+  srs.applyGrade(clean, "good");
+  check("từ mới chưa quên lần nào → vẫn 3 ngày như cũ", daysFromToday(clean.due), 3);
+  const nextDay = Object.assign({}, w, { due: todayKey() });   // hôm sau, nhớ được
+  srs.applyGrade(nextDay, "good");
+  check("hôm sau nhớ được → lên hộp 2 như thường", [nextDay.level, nextDay.interval], [2, 3]);
+}
+
+console.log("\nBA BƯỚC MỖI BỘ, RỒI MỚI SANG BỘ SAU");
+{
+  const t = todayKey();
+  const mk = (n, p, over) => Array.from({ length: n }, (_, i) =>
+    newWord(Object.assign({ id: p + i, word: p + i }, over)));
+  // Hôm nay đã học xong 7 từ B1; B2 hẹn mai, C1 hẹn ngày kia.
+  state.words = mk(7, "b1-", { tags: ["Job", "B1"], reps: 2, level: 2, interval: 3, due: dayOffsetKey(3), lastReview: t })
+    .concat(mk(8, "b2-", { tags: ["Job", "B2"], due: dayOffsetKey(1) }))
+    .concat(mk(6, "c1-", { tags: ["Job", "C1"], due: dayOffsetKey(2) }));
+  state.log = { [t]: { reviews: 14, correct: 7, goal: 7, done: 7, learn: 7 } };
+  let f = srs.dayFlow(true);
+  check("xong flashcards → bước kế là quiz", [f.next, f.done], ["quiz", [true, false, false]]);
+  check("bộ để quiz = 7 từ vừa học", f.set.length, 7);
+  srs.markStep(0, "quiz");
+  check("xong quiz → tới listening", srs.dayFlow(true).next, "listen");
+  check("máy không đọc được tiếng → bỏ bước 3", srs.dayFlow(false).next, "nextset");
+  srs.markStep(0, "listen");
+  f = srs.dayFlow(true);
+  check("xong cả ba → mời sang bộ sau", [f.next, f.nextSet.label, f.nextSet.words.length], ["nextset", "B2", 8]);
+  check("chưa bấm thì chưa có gì đổi", srs.planLeft(), 0);
+
+  state.log[t].done = 8;                        // quên lúc luyện thêm rồi học lại: vượt kế hoạch 1
+  const ns = srs.pullNextSet();
+  check("kéo B2 về: đúng 8 từ", ns.words.length, 8);
+  check("B2 đến hạn hôm nay", state.words.filter((w) => w.id.startsWith("b2-") && w.due === t).length, 8);
+  check("C1 dời lên ngày mai", state.words.filter((w) => w.id.startsWith("c1-") && w.due === dayOffsetKey(1)).length, 6);
+  check("từ đã học giữ nguyên ngày ôn", state.words.filter((w) => w.id.startsWith("b1-") && w.due === dayOffsetKey(3)).length, 7);
+  check("kế hoạch còn đúng 8 (không bị phần vượt ăn mất)", srs.planLeft(), 8);
+  f = srs.dayFlow(true);
+  check("bộ mới bắt đầu lại từ bước 1", [f.round, f.next, f.done], [1, "flash", [false, false, false]]);
+  srs.markStep(0, "quiz");                      // phiên cũ của bộ trước kết thúc muộn
+  check("bước của bộ cũ không tính cho bộ mới", srs.dayFlow(true).done[1], false);
+
+  state.words.filter((w) => w.id.startsWith("b2-")).forEach((w) => {
+    Object.assign(w, { reps: 2, level: 2, interval: 3, due: dayOffsetKey(3), lastReview: t });
+  });
+  state.log[t].done += 8;
+  f = srs.dayFlow(true);
+  check("học xong B2 → quiz đúng 8 từ B2, không lẫn B1", [f.next, f.set.length, f.set.every((w) => w.id.startsWith("b2-"))], ["quiz", 8, true]);
+  srs.markStep(1, "quiz"); srs.markStep(1, "listen");
+  f = srs.dayFlow(true);
+  check("xong B2 → mời sang C1", [f.next, f.nextSet.label], ["nextset", "C1"]);
+  srs.pullNextSet();
+  state.words.filter((w) => w.id.startsWith("c1-")).forEach((w) => {
+    Object.assign(w, { reps: 2, level: 2, interval: 3, due: dayOffsetKey(3), lastReview: t });
+  });
+  state.log[t].done += 6;
+  srs.markStep(2, "quiz"); srs.markStep(2, "listen");
+  check("hết bộ để mở → không còn nút", srs.dayFlow(true).next, null);
+
+  // Ngày trống: không có gì đến hạn, chưa học gì → mời mở bộ sau luôn
+  state.words = mk(5, "x-", { tags: ["Job", "B2"], due: dayOffsetKey(2) });
+  state.log = {};
+  f = srs.dayFlow(true);
+  check("ngày trống → mở bộ sau được ngay", [f.next, f.set.length], ["nextset", 0]);
+  srs.pullNextSet();
+  check("…và kế hoạch là đúng bộ đó", [srs.planLeft(), srs.dayGoal().goal, srs.dayGoal().pulled], [5, 0, 5]);
   state.words = []; state.log = {};
 }
 

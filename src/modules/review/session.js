@@ -76,6 +76,9 @@
     session.settledIds = {};
     session.settled = 0;
     session.stats = { n: 0, ok: 0, up: 0, down: 0, first: 0 };
+    // Bước 2/3 của bộ đang học (dayFlow) — hết phiên thì đánh dấu bước đó xong
+    session.step = opts.step || null;
+    session.round = opts.round || 0;
 
     document.body.classList.add("in-session");
     go("review");
@@ -171,6 +174,19 @@
     var inLearning = steps !== undefined || w.reps === 0;
     if (steps === undefined) steps = 0;
 
+    /* --- Chưa tới hạn mà nhớ đúng: chỉ là LUYỆN THÊM ---
+       Quiz/nghe lại bộ vừa học, hay ôn trước khi hết việc: nhớ được một từ
+       chưa tới ngày thì lịch giữ nguyên. Tính vào lịch là đẩy từ đi xa quá
+       sớm — đúng cái lỗi "ôn trước hạn thổi phồng khoảng cách". Sai thì đi
+       xuống luật thường bên dưới: quên là quên, dù chưa tới hạn. */
+    if (correct && !inLearning && !isDue(w)) {
+      noteReview(true, false);
+      save();
+      session.stats.n++; session.stats.ok++;
+      if (!session.settledIds[w.id]) { session.settledIds[w.id] = true; session.settled++; }
+      return { learning: false, practice: true, up: false, down: false };
+    }
+
     // --- Từ mới, trả lời đúng nhưng chưa đủ số lần: đây là một bước học ---
     if (inLearning && correct && steps + 1 < LEARN_STEPS) {
       session.learning[w.id] = steps + 1;
@@ -200,17 +216,28 @@
       session.settledIds[w.id] = true;
       session.settled++;
     }
-    return { learning: false, up: res.up, down: res.down, retired: res.retired, kept: res.kept, back: res.back };
+    return { learning: false, up: res.up, down: res.down, relearned: res.relearned, retired: res.retired, kept: res.kept, back: res.back };
   }
 
   /* Dòng chữ nổi lên sau khi chấm — flashcard và quiz dùng chung. */
   function gradeBadge(res, w, before) {
     if (res.learning) floatBadge("Recalled " + res.step + "/" + res.of + " — once more later this session");
+    else if (res.practice) floatBadge("Practice — next review stays " + dueLabel(w));
+    else if (res.relearned) floatBadge("Relearned — back tomorrow");
     else if (res.retired) floatBadge("Mastered — retired · re-check in " + fmtInterval(w.interval));
     else if (res.kept) floatBadge("Still solid — next check in " + fmtInterval(w.interval));
     else if (res.down) floatBadge("Back to box 1", true);
     else if (res.back) floatBadge("Back in rotation · next in " + fmtInterval(w.interval));
     else if (res.up) floatBadge("Box " + before + " → " + w.level + "  ·  back in " + fmtInterval(w.interval));
+  }
+
+  /* Nhãn dưới nút chấm: bấm nút này thì bao lâu nữa gặp lại. Từ chưa tới hạn
+     mà nhớ đúng thì lịch giữ nguyên (xem recordAnswer) — nói đúng như thế. */
+  function gradeHint(w, g) {
+    if (g === "again") return "later today";
+    var learning = session.learning[w.id] !== undefined || w.reps === 0;
+    if (!learning && !isDue(w)) return "stays " + fmtInterval(daysBetween(w.due, todayKey()));
+    return fmtInterval(schedulePreview(w, g).interval);
   }
 
   /* --- Giữ phiên ôn qua F5 ------------------------------------------------
@@ -227,7 +254,8 @@
         day: todayKey(), queue: session.queue, pos: session.pos, total: session.total,
         mode: session.mode, dir: session.dir, requeued: session.requeued,
         learning: session.learning,
-        settledIds: session.settledIds, settled: session.settled, stats: session.stats
+        settledIds: session.settledIds, settled: session.settled, stats: session.stats,
+        step: session.step, round: session.round
       }));
     } catch (e) { /* hết chỗ thì thôi, không đáng làm hỏng buổi học */ }
   }
@@ -257,6 +285,8 @@
     session.settledIds = s.settledIds || {};
     session.settled = s.settled || 0;
     session.stats = s.stats || { n: 0, ok: 0, up: 0, down: 0 };
+    session.step = s.step || null;
+    session.round = s.round || 0;
     document.body.classList.add("in-session");
     go("review");
     $("#review-setup").hidden = true;
@@ -320,7 +350,7 @@
     $("#fc-tags").innerHTML = chips;
 
     ["again", "hard", "good", "easy"].forEach(function (g) {
-      $("#g-" + g + "-t").textContent = g === "again" ? "later today" : fmtInterval(schedulePreview(w, g).interval);
+      $("#g-" + g + "-t").textContent = gradeHint(w, g);
     });
 
     // Luyện nói: từ mới thì mở sẵn khung, từ đang ôn thì chờ bấm micro / phím R.
@@ -372,6 +402,9 @@
     // o day, dau moi cau hoi - neu khong thi tu thu hai tro di go khong duoc.
     $("#q-input").disabled = false;
     $("#q-check").disabled = false;
+    session.hints = 0;                 // số chữ cái đã gợi cho câu này
+    $("#q-hint").hidden = true;
+    $("#q-hint").innerHTML = "";
     session.teaching = false;
     session.graded = false;
 
@@ -508,12 +541,20 @@
     $("#q-check").disabled = true;
     $("#q-dunno").hidden = true;
 
+    /* Gõ ra được nhờ gợi chữ thì vẫn là đúng, nhưng không phải nhớ trọn:
+       gợi ít (≤ ¼ số chữ — thường chỉ là sai chính tả) → gợi ý Hard; gợi
+       nhiều → gợi ý Again, vì thực ra là chưa nhớ ra. Bấm nút nào vẫn do bạn. */
+    var hints = correct ? (session.hints || 0) : 0;
+    var letters = (session.correctText || w.word).replace(/[^a-z0-9]/gi, "").length || 1;
+    var suggest = !correct ? "again" : !hints ? "good" : hints / letters <= 0.25 ? "hard" : "again";
+    $("#q-hint").hidden = true;
     $("#q-verdict").innerHTML =
-      '<div class="verdict ' + (correct ? "ok" : "no") + '">' +
+      '<div class="verdict ' + (correct ? "ok" : "no") + (hints ? " hinted" : "") + '">' +
         '<span class="vi-mark">' + (correct
           ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'
           : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>') + "</span>" +
-        "<div style='flex:1'><b>" + (correct ? "Correct" : "The answer is " + esc(session.correctText || w.word)) + "</b>" +
+        "<div style='flex:1'><b>" + (correct ? (hints ? "Correct, with " + hints + (hints === 1 ? " letter" : " letters") + " hinted" : "Correct")
+          : "The answer is " + esc(session.correctText || w.word)) + "</b>" +
         "<p>" + esc(w.word) + (w.ipa ? " " + esc(w.ipa) + " " : " ") + "&middot; " + esc(w.vi) + "</p>" +
         (w.ex ? '<div class="ex">' + highlight(w.ex, w.word) +
           (w.exVi ? '<div class="ex-vi">' + esc(w.exVi) + "</div>" : "") + "</div>" : "") +
@@ -525,11 +566,11 @@
       "</div>";
 
     ["again", "hard", "good", "easy"].forEach(function (g) {
-      $("#qg-" + g + "-t").textContent = g === "again" ? "later today" : fmtInterval(schedulePreview(w, g).interval);
+      $("#qg-" + g + "-t").textContent = gradeHint(w, g);
     });
     // Goi y nut hop ly nhat, nhung quyet dinh van la cua nguoi hoc.
     $$("#q-grades .grade").forEach(function (b) {
-      b.classList.toggle("is-suggested", b.dataset.grade === (correct ? "good" : "again"));
+      b.classList.toggle("is-suggested", b.dataset.grade === suggest);
     });
     $("#q-grades").hidden = false;
     renderChrome();
@@ -597,6 +638,8 @@
   function finishSession() {
     pronDetach();
     clearSessionState();
+    // Làm hết phiên quiz/nghe của bộ đang học mới tính là xong bước đó.
+    if (session.step) markStep(session.round, session.step);
     var s = session.stats;
     var recalls = s.n - (s.first || 0);   // lượt thật sự phải nhớ lại
     var acc = recalls ? Math.round(s.ok / recalls * 100) : 0;
@@ -617,12 +660,17 @@
     countTo($("#sum-count"), s.n);
     countTo($("#sum-up"), s.up);
     countTo($("#sum-down"), s.down);
-    // Nói theo kế hoạch ngày chứ không theo cả đống nợ (xem dayPlan).
-    var due = dueWords().length, left = planLeft();
-    $("#sum-again").hidden = due === 0;
-    $("#sum-again").textContent = left ? "Keep going — " + left + " left today" : "Review more anyway";
+    // Nút chính dẫn thẳng sang bước kế của bộ đang học (dayFlow).
+    var flow = dayFlow(speech.supported), due = dueWords().length, left = flow.left;
+    var nextBtn = $("#sum-again");
+    nextBtn.dataset.next = flow.next || "";
+    nextBtn.hidden = !flow.next;
+    nextBtn.textContent = flowCta(flow);
     $("#sum-next").textContent = left
       ? left + (left === 1 ? " word is" : " words are") + " left in today's plan."
+      : flow.next === "quiz" ? "Step 1 of 3 done — next, a quiz on today's " + flow.set.length + " words."
+      : flow.next === "listen" ? "Step 2 of 3 done — last, listen and type today's " + flow.set.length + " words."
+      : flow.next === "nextset" ? "All three steps done. Start the next set whenever you like — reviews keep their dates."
       : due
         ? "Today's plan is done. The other " + due + " can wait for the next few days."
         : "Nothing else is due today. Tomorrow: " + state.words.filter(function (w) { return w.due === dayOffsetKey(1); }).length + " words.";

@@ -59,7 +59,7 @@ const HTML_PARTS = [
 const JS_PARTS = [
   "src/shared/storage/storage.js",        // state, save/load, dò storage
   "src/modules/srs/srs.js",               // thuật toán lặp ngắt quãng
-  "src/modules/vocabulary/sample-deck.js",// 20 từ mẫu
+  "src/modules/vocabulary/sample-deck.js",// bộ từ khởi động
   "src/shared/speech/speech.js",          // Web Speech API
   "src/shared/utils.js",                  // $, esc, shuffle, toast, icon
   "src/shared/motion/motion.js",          // count-up, ripple, stagger, pill

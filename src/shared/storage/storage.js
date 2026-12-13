@@ -160,9 +160,31 @@
       correct: Math.max(0, (e.correct || 0) - (o.correct || 0)),
       done:    Math.max(0, (e.done || 0) - (o.done || 0)),
       learn:   Math.max(0, (e.learn || 0) - (o.learn || 0)),
-      goal:    e.goal && (!o.goal || e.goal < o.goal) ? e.goal : 0
+      goal:    e.goal && (!o.goal || e.goal < o.goal) ? e.goal : 0,
+      /* Ba bước + kéo bộ sớm: gửi GIÁ TRỊ, không phải phần chênh — server
+         lấy số lớn hơn / cộng bit, nên gửi trùng cũng không sao. setIds luôn
+         đi kèm round của nó để server biết đó là bộ mới hay cũ. */
+      round:   (e.round || 0) > (o.round || 0) ? e.round : 0,
+      pulled:  (e.pulled || 0) > (o.pulled || 0) ? e.pulled : 0,
+      steps:   (e.steps || 0) & ~(o.steps || 0) ? e.steps : 0,
+      setIds:  e.setIds && e.setIds !== o.setIds ? e.setIds : ""
     };
-    return d.reviews || d.correct || d.done || d.learn || d.goal ? d : null;
+    if (d.setIds) d.round = e.round || 0;
+    return d.reviews || d.correct || d.done || d.learn || d.goal || d.round || d.pulled || d.steps || d.setIds ? d : null;
+  }
+
+  /* Gộp phần ba bước của hai bản nhật ký ngày (r = server, m = máy này). */
+  function mergeFlow(e, r, m) {
+    r = r || {}; m = m || {};
+    var round = Math.max(r.round || 0, m.round || 0);
+    if (round) e.round = round;
+    var pulled = Math.max(r.pulled || 0, m.pulled || 0);
+    if (pulled) e.pulled = pulled;
+    var steps = (r.steps || 0) | (m.steps || 0);
+    if (steps) e.steps = steps;
+    var ids = m.setIds && (m.round || 0) >= (r.round || 0) ? m.setIds : r.setIds;
+    if (ids) e.setIds = ids;
+    return e;
   }
 
   /* Gói gửi lên: chỉ những gì máy này đã đổi. null = không có gì để gửi. */
@@ -229,6 +251,7 @@
         o.done = (o.done || 0) + x.done;
         o.learn = (o.learn || 0) + x.learn;
         if (x.goal && (!o.goal || x.goal < o.goal)) o.goal = x.goal;
+        mergeFlow(o, clone(o), x);
       });
       if (b.best > sync.baseBest) sync.baseBest = b.best;
     }
@@ -322,8 +345,11 @@
         done: (r.done || 0) + (mine.done || 0),
         learn: (r.learn || 0) + (mine.learn || 0)
       };
+      mergeFlow(e, r, mine);
       var o = state.log[d] || {};
-      if (o.reviews !== e.reviews || o.done !== e.done || o.goal !== e.goal) changed = true;
+      if (o.reviews !== e.reviews || o.done !== e.done || o.goal !== e.goal ||
+          (o.round || 0) !== (e.round || 0) || (o.pulled || 0) !== (e.pulled || 0) ||
+          (o.steps || 0) !== (e.steps || 0)) changed = true;
       log[d] = e;
     });
     state.log = log;

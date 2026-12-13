@@ -1,3 +1,64 @@
+  /* =========================================================================
+     BA BƯỚC CỦA BỘ ĐANG HỌC (dayFlow trong srs.js)
+     Bước kế tiếp là nút chính. Bước đã xong có dấu tích và vẫn bấm được để
+     luyện thêm. Bước chưa tới lượt bị khoá — đi đúng thứ tự 1 → 2 → 3.
+     Ngày không có gì để học (bộ rỗng) thì ba nút là luyện thêm bình thường,
+     không đánh số, không giả vờ là đã "xong".
+     ========================================================================= */
+  var STEP_CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+
+  /* Bộ đang học có việc để làm không, hay hôm nay trống. */
+  function flowIdle(flow) { return !flow.set.length && !flow.left; }
+
+  function renderSteps(flow, resuming) {
+    var idle = flowIdle(flow), empty = !state.words.length;
+    var setN = flow.set.length;
+    var steps = [
+      { el: $("#start-flash"),  kind: "flash",  label: "Flashcards", sub: flow.left ? flow.left + " left" : "" },
+      { el: $("#start-quiz"),   kind: "quiz",   label: "Quiz",       sub: setN ? setN + (setN === 1 ? " word" : " words") : "" },
+      { el: $("#start-listen"), kind: "listen", label: "Listening",  sub: setN ? setN + (setN === 1 ? " word" : " words") : "" }
+    ];
+    steps.forEach(function (s, i) {
+      var done = !idle && flow.done[i];
+      var current = !idle && flow.next === s.kind;
+      var locked = !idle && i > 0 && !flow.done[i - 1];
+      // Đang dở một phiên thì nút "Continue" mới là nút chính.
+      var main = current && !resuming;
+      s.el.className = "btn step" + (main ? " btn-primary btn-lg" : "") + (current ? " is-current" : "") + (done ? " is-done" : "");
+      s.el.disabled = empty || locked || (s.kind === "quiz" && state.words.length < 2);
+      s.el.title = locked ? "Finish step " + i + " first" : done ? "Done — tap to practise again" : "";
+      s.el.innerHTML =
+        (idle ? "" : '<span class="step-n" aria-hidden="true">' + (done ? STEP_CHECK : i + 1) + "</span>") +
+        '<span class="step-t">' + s.label + (done ? '<span class="sr-only"> (done)</span>' : "") + "</span>" +
+        (!idle && !done && s.sub ? '<span class="step-sub">' + s.sub + "</span>" : "");
+    });
+    $("#start-listen").hidden = !speech.supported;
+    // Ngày trống mà không còn bộ nào để mở: flashcards vẫn là lối vào chính.
+    if (idle && !flow.nextSet && !resuming && !empty) $("#start-flash").className = "btn step btn-primary btn-lg";
+
+    var ns = flow.next === "nextset" ? flow.nextSet : null, nb = $("#next-set");
+    nb.hidden = !ns;
+    if (ns) {
+      var n = ns.words.length;
+      nb.innerHTML = "Start next set<small>" + (ns.label ? esc(ns.label) + " · " : "") + n + " new " + (n === 1 ? "word" : "words") + "</small>";
+      nb.className = "btn btn-lg next-set" + (resuming ? "" : " btn-primary");
+    }
+    var note = $("#step-note");
+    note.hidden = !ns;
+    note.textContent = ns ? "Later sets move up a day. Words you've learned keep their review dates." : "";
+  }
+
+  /* Chữ cho nút "làm tiếp" ở màn tổng kết phiên — cùng một dayFlow với trang chủ. */
+  function flowCta(flow) {
+    if (flow.next === "flash") return "Keep going — " + flow.left + " left today";
+    if (flow.next === "quiz") return "Next: quiz on today's set";
+    if (flow.next === "listen") return "Next: listening drill";
+    if (flow.next === "nextset" && flow.nextSet) {
+      return "Start next set" + (flow.nextSet.label ? " · " + flow.nextSet.label : "");
+    }
+    return "";
+  }
+
   function renderToday() {
     var due = dueWords();
     var h = new Date().getHours();
@@ -8,7 +69,7 @@
        chỉ tiến chứ không bao giờ lùi. Làm thêm ngoài kế hoạch thì vượt 100%,
        và phần vượt được ghi riêng chứ không làm loãng con số chính. */
     var day = dayGoal();
-    var goal = day.goal;
+    var goal = planTotal(day);   // phần chốt đầu ngày + các bộ đã kéo về sớm
     var doneToday = day.done;
     var left = planLeft();
     var pct = goal ? Math.min(100, Math.round(doneToday / goal * 100)) : 100;
@@ -27,14 +88,20 @@
     var reviewsDue = due.filter(function (w) { return w.reps > 0; }).length;
     var waiting = Math.max(0, reviewsDue - left);   // lượt ôn dời sang ngày sau
     var waitDays = Math.ceil(waiting / REVIEW_PER_DAY);
+    var flow = dayFlow(speech.supported);
+    var setN = flow.set.length;
     countTo($("#due-num"), left);
     $("#due-num").classList.toggle("has-due", left > 0);
-    $("#due-cap").textContent = !due.length
-      ? "Nothing is due. Your intervals are doing the work — come back tomorrow, or add something new."
-      : !left
-        ? "Today's plan is done. The other " + due.length + " can wait — or keep going if you have time."
-        : (left === 1 ? "word" : "words") + " left in today's plan" +
-          (waiting ? " — the other " + waiting + " reviews are spread over the next " + (waitDays === 1 ? "day." : waitDays + " days.") : ".");
+    $("#due-cap").textContent = left
+      ? (left === 1 ? "word" : "words") + " left in today's plan" +
+        (waiting ? " — the other " + waiting + " reviews are spread over the next " + (waitDays === 1 ? "day." : waitDays + " days.") : ".")
+      : flow.next === "quiz" ? "Flashcards done. Next, a quiz on today's " + setN + (setN === 1 ? " word." : " words.")
+      : flow.next === "listen" ? "Quiz done. Last step: listen and type today's " + setN + (setN === 1 ? " word." : " words.")
+      : flow.next === "nextset" && setN ? "Today's set is done — all three steps. The next set is ready when you are."
+      : flow.next === "nextset" ? "Nothing is due today. Start the next set, or come back tomorrow."
+      : !due.length
+        ? "Nothing is due. Your intervals are doing the work — come back tomorrow, or add something new."
+        : "Today's plan is done. The other " + due.length + " can wait — or keep going if you have time.";
 
     var plan = dayPlan();
     var relearn = 0, overdue = 0, onTime = 0, recheck = 0;
@@ -55,7 +122,8 @@
       ? '<span class="pill pill-new">' + plan.fresh + " new" + (plan.fresh > plan.newOk ? " · " + plan.newOk + " per session" : "") + "</span>"
       : '<span class="pill pill-rest" title="New words resume once fewer than ' + NEW_HOLD_AT + ' reviews are due">' + plan.fresh + " new · on hold</span>");
     if (extra) meta.push('<span class="pill pill-extra">+' + extra + " beyond today's plan</span>");
-    if (!due.length) {
+    // Còn bước hay còn bộ để mở thì các nút đã nói rồi — chỉ báo lần gặp tới khi hết việc.
+    if (!due.length && !flow.next) {
       // Kể cả từ đã rút: kỳ kiểm tra lại của nó cũng là một lần "quay lại".
       var next = state.words.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
       if (next) meta.push('<span class="pill pill-rest">Next up: ' + esc(next.word) + " " +
@@ -71,10 +139,7 @@
     if (pend) $("#resume-session").textContent =
       "Continue where you left off — " + (pend.queue.length - pend.pos) + " left";
 
-    $("#start-flash").disabled = !state.words.length;
-    $("#start-quiz").disabled = state.words.length < 2;
-    $("#start-listen").disabled = !state.words.length || !speech.supported;
-    $("#start-listen").hidden = !speech.supported;
+    renderSteps(flow, !!pend);
 
     var st = streak();
     $("#s-streak").innerHTML = '<span class="n">0</span> <small>' + (st === 1 ? "day" : "days") + "</small>";

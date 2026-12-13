@@ -30,9 +30,12 @@
         </div>
         <div class="focus-actions">
           <button class="btn btn-primary btn-lg" id="resume-session" hidden>Continue where you left off</button>
-          <button class="btn btn-primary btn-lg" id="start-flash">Start flashcards</button>
-          <button class="btn" id="start-quiz">Quiz me instead</button>
-          <button class="btn" id="start-listen">Listening drill</button>
+          <!-- Ba bước của bộ đang học — renderSteps() vẽ lại số, dấu tích, khoá -->
+          <button class="btn btn-primary btn-lg step" id="start-flash">Flashcards</button>
+          <button class="btn step" id="start-quiz">Quiz</button>
+          <button class="btn step" id="start-listen">Listening</button>
+          <button class="btn btn-primary btn-lg next-set" id="next-set" hidden>Start next set</button>
+          <p class="step-note" id="step-note" hidden></p>
         </div>
       </div>
 

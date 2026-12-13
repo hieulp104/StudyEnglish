@@ -49,6 +49,21 @@
 .focus-cap{font-size:15px;color:var(--ink-2);max-width:34ch}
 .focus-actions{display:flex;flex-direction:column;gap:9px;min-width:214px}
 .focus-meta{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* Ba bước của bộ đang học: số thứ tự → dấu tích khi xong, bước kế là nút chính */
+.focus-actions .step{justify-content:flex-start;gap:11px;text-align:left}
+.step-n{
+  width:22px;height:22px;flex:none;display:inline-grid;place-items:center;border-radius:50%;
+  font-family:var(--mono);font-size:11.5px;font-weight:600;
+  border:1px solid var(--line-strong);color:var(--ink-3);
+}
+.step.btn-primary .step-n{border-color:currentColor;color:inherit}
+.step.is-done{color:var(--ink-2)}
+.step.is-done .step-n{background:var(--good-soft);border-color:transparent;color:var(--good)}
+.step-sub{margin-left:auto;padding-left:12px;font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--ink-3);white-space:nowrap}
+.step.btn-primary .step-sub{color:inherit;opacity:.78}
+.next-set{flex-direction:column;gap:3px;line-height:1.2}
+.next-set small{font-size:12px;font-weight:500;opacity:.82}
+.step-note{margin:3px 2px 0;max-width:232px;font-size:12px;line-height:1.45;color:var(--ink-3)}
 
 /* stat strip */
 .stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;margin-bottom:24px}
@@ -226,6 +241,14 @@ button.stat:hover .go-hint{opacity:1;transform:none}
   display:flex;gap:12px;align-items:flex-start;animation:rise .3s ease;
 }
 .verdict.ok{background:var(--good-soft)}
+/* Đúng nhưng nhờ gợi chữ: màu vàng, khác hẳn đúng trọn và sai */
+.verdict.ok.hinted{background:var(--gold-soft)}
+.verdict.ok.hinted b,.verdict.ok.hinted .vi-mark{color:var(--gold)}
+.type-hint{margin-top:10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.type-hint .th-try{font-family:var(--mono);font-size:14px;color:var(--ink-3)}
+.type-hint .th-ok{color:var(--good)}
+.type-hint s{color:var(--bad);text-decoration-thickness:1.5px}
+.type-hint b{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--accent)}
 .verdict.no{background:var(--bad-soft)}
 .verdict .vi-mark{flex:none;margin-top:1px}
 .verdict.ok .vi-mark{color:var(--good)} .verdict.no .vi-mark{color:var(--bad)}

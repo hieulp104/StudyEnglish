@@ -7,6 +7,6 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node scripts/test-srs.mjs",
-    "deck": "node scripts/make-tech-deck.mjs"
+    "deck": "node scripts/make-deck.mjs"
   }
 }

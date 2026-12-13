@@ -148,22 +148,33 @@ const BULK_WORDS = `
 
 /* Nhật ký ngày, ghi ĐÈ — dùng khi thay toàn bộ kho. */
 const LOG_SET = `
-  INSERT INTO study_log (day, reviews, correct, goal, done, learn)
-  SELECT day, reviews, correct, goal, done, learn
-  FROM jsonb_to_recordset($1::jsonb) AS x(day text, reviews int, correct int, goal int, done int, learn int)
+  INSERT INTO study_log (day, reviews, correct, goal, done, learn, round, pulled, steps, set_ids)
+  SELECT day, reviews, correct, goal, done, learn, round, pulled, steps, set_ids
+  FROM jsonb_to_recordset($1::jsonb) AS x(day text, reviews int, correct int, goal int, done int, learn int,
+                                          round int, pulled int, steps int, set_ids text)
   ON CONFLICT (day) DO UPDATE SET reviews=EXCLUDED.reviews, correct=EXCLUDED.correct,
-    goal=EXCLUDED.goal, done=EXCLUDED.done, learn=EXCLUDED.learn`;
+    goal=EXCLUDED.goal, done=EXCLUDED.done, learn=EXCLUDED.learn,
+    round=EXCLUDED.round, pulled=EXCLUDED.pulled, steps=EXCLUDED.steps, set_ids=EXCLUDED.set_ids`;
 
 /* Nhật ký ngày, CỘNG DỒN — dùng khi đồng bộ. Hai máy cùng học một ngày thì
    số lượt ôn của cả hai phải cộng lại, không được bên nào đè bên nào.
    Mục tiêu ngày thì khác: nó được chốt một lần và chỉ được hạ xuống (bản
    cũ của app chốt "ôn hết", bản mới chia nợ ra nhiều ngày), nên giữ số nhỏ
-   nhất mà một máy nào đó đã chốt. */
+   nhất mà một máy nào đó đã chốt.
+   Ba bước + kéo bộ sớm (srs.js → pullNextSet) gửi GIÁ TRỊ chứ không gửi phần
+   chênh, và chỉ đi tới: round/pulled lấy số lớn hơn, steps cộng bit (OR),
+   set_ids theo bộ mới nhất. Gửi lại y nguyên một gói cũng không sai gì. */
 const LOG_ADD = `
-  INSERT INTO study_log (day, reviews, correct, goal, done, learn)
-  SELECT day, reviews, correct, goal, done, learn
-  FROM jsonb_to_recordset($1::jsonb) AS x(day text, reviews int, correct int, goal int, done int, learn int)
+  INSERT INTO study_log (day, reviews, correct, goal, done, learn, round, pulled, steps, set_ids)
+  SELECT day, reviews, correct, goal, done, learn, round, pulled, steps, set_ids
+  FROM jsonb_to_recordset($1::jsonb) AS x(day text, reviews int, correct int, goal int, done int, learn int,
+                                          round int, pulled int, steps int, set_ids text)
   ON CONFLICT (day) DO UPDATE SET
+    set_ids = CASE WHEN EXCLUDED.set_ids <> '' AND EXCLUDED.round >= study_log.round
+                   THEN EXCLUDED.set_ids ELSE study_log.set_ids END,
+    round   = GREATEST(study_log.round, EXCLUDED.round),
+    pulled  = GREATEST(study_log.pulled, EXCLUDED.pulled),
+    steps   = study_log.steps | EXCLUDED.steps,
     reviews = study_log.reviews + EXCLUDED.reviews,
     correct = study_log.correct + EXCLUDED.correct,
     done    = study_log.done    + EXCLUDED.done,
@@ -178,6 +189,9 @@ function logRowsOf(log) {
     day: d,
     reviews: int0(log[d]?.reviews), correct: int0(log[d]?.correct),
     goal: int0(log[d]?.goal), done: int0(log[d]?.done), learn: int0(log[d]?.learn),
+    round: int0(log[d]?.round), pulled: int0(log[d]?.pulled),
+    steps: Math.max(0, Math.round(Number(log[d]?.steps) || 0)) & 0x3fffffff,
+    set_ids: String(log[d]?.setIds || "").slice(0, 4000),
   }));
 }
 
@@ -219,6 +233,10 @@ async function readBody(req, limitBytes = 12 * 1024 * 1024) {
 async function migrate() {
   await pool.query(`
     ALTER TABLE study_log ADD COLUMN IF NOT EXISTS learn INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE study_log ADD COLUMN IF NOT EXISTS round   INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE study_log ADD COLUMN IF NOT EXISTS pulled  INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE study_log ADD COLUMN IF NOT EXISTS steps   INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE study_log ADD COLUMN IF NOT EXISTS set_ids TEXT    NOT NULL DEFAULT '';
     CREATE TABLE IF NOT EXISTS snapshots (
       id       SERIAL PRIMARY KEY,
       taken_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -247,10 +265,17 @@ async function migrate() {
 /* q là pool hoặc một client đang giữ giao dịch. */
 async function getState(q = pool) {
   const words = await q.query(`SELECT ${COLS} FROM words ORDER BY added_at DESC, word ASC`);
-  const log = await q.query("SELECT day, reviews, correct, goal, done, learn FROM study_log");
+  const log = await q.query("SELECT day, reviews, correct, goal, done, learn, round, pulled, steps, set_ids FROM study_log");
   const meta = await q.query("SELECT k, v FROM meta WHERE k IN ('best', 'rev')");
   const logObj = {};
-  for (const r of log.rows) logObj[r.day] = { reviews: r.reviews, correct: r.correct, goal: r.goal, done: r.done, learn: r.learn };
+  for (const r of log.rows) {
+    logObj[r.day] = { reviews: r.reviews, correct: r.correct, goal: r.goal, done: r.done, learn: r.learn };
+    // Chỉ gửi khi có, cho gói trả về của ngày thường gọn như cũ.
+    if (r.round) logObj[r.day].round = r.round;
+    if (r.pulled) logObj[r.day].pulled = r.pulled;
+    if (r.steps) logObj[r.day].steps = r.steps;
+    if (r.set_ids) logObj[r.day].setIds = r.set_ids;
+  }
   const metaObj = Object.fromEntries(meta.rows.map((r) => [r.k, r.v]));
   return {
     rev: Number(metaObj.rev || 0),
