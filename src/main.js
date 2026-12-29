@@ -25,6 +25,9 @@
     }
     applyTheme();
     if (!("speechSynthesis" in window)) $("#mode-listen").hidden = true;
+    // Trang Review mở lại đúng kiểu ôn đã chọn lần trước (mỗi máy nhớ riêng)
+    setup.mode = pref("mode");
+    if (setup.mode === "listen" && !speech.supported) setup.mode = "flash";
     if (speech.supported) {
       loadVoices();
       if (window.speechSynthesis.onvoiceschanged !== undefined) window.speechSynthesis.onvoiceschanged = loadVoices;

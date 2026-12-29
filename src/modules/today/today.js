@@ -137,7 +137,8 @@
     var pend = readSessionState();
     $("#resume-session").hidden = !pend;
     if (pend) $("#resume-session").textContent =
-      "Continue where you left off — " + (pend.queue.length - pend.pos) + " left";
+      (pend.mode === "practice" ? "Continue practice cards — " : "Continue where you left off — ") +
+      (pend.queue.length - pend.pos) + " left";
 
     renderSteps(flow, !!pend);
 

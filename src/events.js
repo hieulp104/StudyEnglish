@@ -133,10 +133,7 @@
     if (flowIdle(flow)) return quickStart(kind);
     if (!flow.done[0]) { toast("Finish step 1 first — flashcards for today's words"); return; }
     if (kind === "listen" && !flow.done[1]) { toast("Do the quiz first, then the listening drill"); return; }
-    startSession(kind, {
-      pool: flow.set, limit: flow.set.length, step: kind, round: flow.round,
-      dir: $("#dir-pick").value || "en-vi"
-    });
+    startSession(kind, { pool: flow.set, limit: flow.set.length, step: kind, round: flow.round });
   }
 
   /* Làm bước kế tiếp mà dayFlow chỉ ra — dùng chung cho trang chủ và màn tổng kết. */
@@ -170,7 +167,7 @@
     if (practice) toast("Nothing due — practice only, your review dates stay put");
     else if (!due.length) toast("Nothing due — reviewing ahead of schedule");
     else if (!left) toast("Today's plan is done — this one is extra");
-    startSession(mode, { pool: pool, limit: left ? Math.min(20, left) : 20, capNew: true, dir: $("#dir-pick").value || "en-vi" });
+    startSession(mode, { pool: pool, limit: left ? Math.min(20, left) : 20, capNew: true });
   }
   $("#topic-chips").addEventListener("click", function (e) {
     var b = e.target.closest("[data-topic]"); if (!b) return;
@@ -184,19 +181,84 @@
     startSession("flash", { pool: dueIn.length ? dueIn : (seenIn.length ? seenIn : pool), limit: 20, capNew: true });
   });
 
-  // Review setup
+  // Review setup — kiểu ôn chọn lần trước được nhớ lại (pref "mode")
   $("#mode-group").addEventListener("click", function (e) {
     var b = e.target.closest("[data-mode]"); if (!b) return;
     setup.mode = b.dataset.mode;
+    setPref("mode", setup.mode);
     $$("#mode-group .mode-card").forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+    syncPrefs();
+    updateScopeNote();
   });
   ["#scope-pick", "#tag-pick"].forEach(function (s) { $(s).addEventListener("change", updateScopeNote); });
   $("#begin-btn").addEventListener("click", function () { startSession(setup.mode); });
-  $("#exit-session").addEventListener("click", function () {
-    if (session.stats.n > 0) toast("Session ended — " + session.stats.n + " reviews saved");
-    endSession(); go("today");
+
+  /* Tuỳ chọn thẻ — một bộ nghe chung cho khung trên trang Review, hộp thoại
+     trong phiên và ô Order (mọi điều khiển có data-pref). */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-pref]");
+    if (b && b.dataset.pref === "dir") setDir(b.dataset.val);
   });
+  document.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el.dataset || !el.dataset.pref) return;
+    var k = el.dataset.pref;
+    setPref(k, el.type === "checkbox" ? el.checked : el.value);
+    syncPrefs();
+    // Bật/tắt phân loại giữa chừng: chỉ đổi cụm nút, thẻ đang lật vẫn giữ nguyên
+    if (k === "track" && session.active && session.mode === "practice") pcControls();
+  });
+
+  // Thanh phiên ôn: đổi chiều thẻ, mở hộp tuỳ chọn
+  $("#dir-chip").addEventListener("click", cycleDir);
+  $("#opts-btn").addEventListener("click", function () { syncPrefs(); $("#dlg-opts").showModal(); });
+  $("#pc-shuffle").addEventListener("click", function () { $("#dlg-opts").close(); pcShuffle(); });
+
+  /* Thoát phiên (nút × và Esc). Practice cards quay về chỗ đã mở nó (Review
+     hoặc Vocabulary); phiên chấm điểm về Today như trước. */
+  function leaveSession() {
+    var practice = session.mode === "practice";
+    if (!practice && session.stats.n > 0) toast("Session ended — " + session.stats.n + " reviews saved");
+    var back = practice ? session.from || "review" : "today";
+    endSession(true);
+    go(back);
+  }
+  $("#exit-session").addEventListener("click", leaveSession);
   $("#sum-home").addEventListener("click", function () { endSession(); go("today"); });
+
+  /* Bấm chuột vào một nút trong phiên thì thả focus ra ngay. Không thế thì
+     nút còn giữ focus, và phím Space kế tiếp sẽ "bấm" lại nó (ví dụ bấm Know
+     bằng chuột rồi nhấn Space để lật → lại xếp thẻ sau vào Know). Dùng bàn
+     phím (detail = 0) thì giữ nguyên focus. */
+  $("#review-session").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b && e.detail > 0) b.blur();
+  });
+
+  // Bấm vào thẻ để lật. Practice cards lật qua lật lại; Flashcards chỉ lật một chiều.
+  $("#flip").addEventListener("click", function (e) {
+    if (!session.active || e.target.closest("button, a, input")) return;
+    if (session.mode === "practice") {
+      if (Date.now() - (session.pcDragAt || 0) > 350) pcFlip();
+    } else flip();
+  });
+
+  // Practice cards
+  pcBindSwipe();
+  $("#pc-left").addEventListener("click", function (e) { ripple(this, e); pcLeft(); });
+  $("#pc-right").addEventListener("click", function (e) { ripple(this, e); pcRight(); });
+  $("#pc-undo").addEventListener("click", pcUndo);
+  $("#pd-again").addEventListener("click", pcAgain);
+  $("#pd-restart").addEventListener("click", pcRestart);
+  $("#pd-swap").addEventListener("click", pcSwap);
+  $("#pd-hard").addEventListener("click", pcFlagHard);
+  $("#pd-done").addEventListener("click", pcDone);
+  // Trang Vocabulary: học đúng danh sách đang lọc, giữ nguyên thứ tự đang xếp
+  $("#vault-practice").addEventListener("click", function () {
+    var list = filteredWords();
+    if (!list.length) return;
+    startSession("practice", { pool: list, limit: list.length, order: "keep", from: "vault" });
+  });
   // Nút chính ở màn tổng kết: đi tiếp đúng bước kế của bộ đang học.
   $("#sum-again").addEventListener("click", function () { runFlowStep(this.dataset.next || "flash"); });
 
@@ -205,6 +267,9 @@
   $("#fc-speak").addEventListener("click", function (e) { e.stopPropagation(); speak(session.item.word.word, this); });
   $("#fc-speak-ex").addEventListener("click", function (e) { e.stopPropagation(); speak(session.item.word.ex, this); });
   $("#fc-mic").addEventListener("click", function (e) { e.stopPropagation(); pronToggle(); });
+  // Mặt sau của thẻ Việt → Anh: loa và micro cho chính từ vừa lộ ra
+  $("#fc-speak-back").addEventListener("click", function (e) { e.stopPropagation(); if (session.item) speak(session.item.word.word, this); });
+  $("#fc-mic-back").addEventListener("click", function (e) { e.stopPropagation(); pronToggle(); });
   $("#fc-grades").addEventListener("click", function (e) {
     var b = e.target.closest("[data-grade]");
     if (b) { ripple(b, e); gradeCard(b.dataset.grade); }
@@ -345,6 +410,26 @@
       pronToggle();
       return;
     }
+    var plain = !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
+    // D = đổi chiều thẻ, ở mọi kiểu ôn có mặt chữ (nghe chép thì không)
+    if (plain && !e.repeat && (e.key === "d" || e.key === "D") && !$("#dir-chip").hidden) {
+      e.preventDefault();
+      cycleDir();
+      return;
+    }
+    // S = nghe từ — trừ khi mặt trước đang là tiếng Việt: đọc lên là lộ đáp án
+    var canSay = session.item && !(session.askVi && !session.flipped);
+    if (session.mode === "practice") {
+      if (e.key === "Escape") { leaveSession(); return; }
+      // Đang đứng trên một nút (dùng Tab): Space / Enter là bấm nút đó
+      if (!plain || (tag === "button" && (e.key === " " || e.key === "Enter"))) return;
+      if (e.key === " " || e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); pcFlip(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) pcRight(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); if (!e.repeat) pcLeft(); }
+      else if (e.key === "Backspace" || e.key === "z" || e.key === "Z") { e.preventDefault(); if (pcTracking()) pcUndo(); }
+      else if ((e.key === "s" || e.key === "S") && canSay) speak(session.item.word.word, session.askVi ? $("#fc-speak-back") : $("#fc-speak"));
+      return;
+    }
     if (session.item && session.item.kind === "flash") {
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
@@ -352,8 +437,8 @@
       } else if (!typing && ["1", "2", "3", "4"].indexOf(e.key) > -1 && session.flipped) {
         e.preventDefault();
         gradeCard(["again", "hard", "good", "easy"][parseInt(e.key, 10) - 1]);
-      } else if (!typing && (e.key === "s" || e.key === "S")) {
-        speak(session.item.word.word, $("#fc-speak"));
+      } else if (plain && (e.key === "s" || e.key === "S") && canSay) {
+        speak(session.item.word.word, session.askVi ? $("#fc-speak-back") : $("#fc-speak"));
       }
     } else if (session.item) {
       if (session.teaching && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finishTeach(); }
@@ -367,6 +452,6 @@
         if (b) { e.preventDefault(); answerQuiz(b.dataset.val === session.correctText, b); }
       }
     }
-    if (e.key === "Escape") { endSession(); go("today"); }
+    if (e.key === "Escape") leaveSession();
   });
 

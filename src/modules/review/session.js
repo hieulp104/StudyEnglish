@@ -8,6 +8,8 @@
     syncFilters();
     $("#review-setup").hidden = session.active;
     $("#review-session").hidden = !session.active;
+    $$("#mode-group .mode-card").forEach(function (c) { c.setAttribute("aria-pressed", String(c.dataset.mode === setup.mode)); });
+    syncPrefs();
     updateScopeNote();
   }
   function scopePool() {
@@ -28,6 +30,45 @@
     var n = scopePool().length;
     $("#scope-note").textContent = n ? n + (n === 1 ? " word matches." : " words match.") : "No words match — widen the scope.";
     $("#begin-btn").disabled = !n;
+    $("#begin-btn").textContent = setup.mode === "practice" ? "Start practising" : "Begin session";
+  }
+
+  /* =========================================================================
+     THỨ TỰ TỪ TRONG PHIÊN
+     "smart" là luật ưu tiên của lịch ôn (trong startSession). Các kiểu còn
+     lại do người học chọn ở trang Review: xếp CẢ nhóm từ đã lọc rồi mới cắt
+     theo độ dài phiên — "20 từ, mới thêm trước" là đúng 20 từ mới nhất.
+     ========================================================================= */
+  var ORDER_NOTE = {
+    smart: "Due reviews first (the ones closest to slipping), then new words.",
+    shuffle: "A fresh random order every time.",
+    newest: "The words you added most recently come first.",
+    oldest: "Your earliest words come first.",
+    az: "Alphabetical by the English word.",
+    hardest: "Words marked hard and the ones you forget most come first."
+  };
+  function orderPool(pool, order) {
+    var a = pool.slice();
+    if (order === "shuffle") return shuffle(a);
+    if (order === "az") return a.sort(function (x, y) { return x.word.localeCompare(y.word, "en", { sensitivity: "base" }); });
+    if (order === "newest" || order === "oldest") {
+      // addedAt chỉ có ngày. Cùng ngày thì từ đứng trước trong kho là từ thêm
+      // sau (form thêm từ dùng unshift) — nên lấy vị trí trong kho làm phân xử.
+      var at = {};
+      state.words.forEach(function (w, i) { at[w.id] = i; });
+      a.sort(function (x, y) {
+        var c = x.addedAt < y.addedAt ? 1 : x.addedAt > y.addedAt ? -1 : at[x.id] - at[y.id];
+        return order === "newest" ? c : -c;
+      });
+      return a;
+    }
+    if (order === "hardest") {
+      // Trộn trước để các từ ngang nhau (nhất là từ chưa học) không lặp thứ tự
+      return shuffle(a).sort(function (x, y) {
+        return (Number(y.hard) - Number(x.hard)) || (y.lapses - x.lapses) || (x.ease - y.ease) || (x.level - y.level);
+      });
+    }
+    return a;
   }
 
   function startSession(mode, opts) {
@@ -38,7 +79,53 @@
     if (!pool.length) { toast("Nothing to review with those settings"); return; }
 
     var limit = opts.limit || parseInt($("#len-pick").value, 10) || 20;
+    // Nút nhanh ở Today truyền pool sẵn → luôn theo lịch ôn. Trang Review theo
+    // lựa chọn Order. "keep" = giữ nguyên thứ tự được truyền vào (trang Vocabulary).
+    var order = opts.order || (opts.pool ? "smart" : pref("order"));
+    var ordered;
+    if (order === "keep") ordered = pool.slice(0, limit);
+    else if (order !== "smart") ordered = orderPool(pool, order).slice(0, limit);
+    else ordered = smartOrder(pool, opts.capNew).slice(0, limit);
 
+    session.active = true;
+    session.queue = ordered.map(function (w) { return w.id; });
+    session.pos = 0;
+    session.total = session.queue.length;
+    session.mode = mode;
+    session.dir = opts.dir || pref("dir");
+    session.requeued = {};
+    session.learning = {};
+    session.settledIds = {};
+    session.settled = 0;
+    session.stats = { n: 0, ok: 0, up: 0, down: 0, first: 0 };
+    // Bước 2/3 của bộ đang học (dayFlow) — hết phiên thì đánh dấu bước đó xong
+    session.step = opts.step || null;
+    session.round = opts.round || 0;
+    session.from = opts.from || "review";
+    session.pc = mode === "practice" ? pcFresh(session.queue, order === "shuffle") : null;
+
+    document.body.classList.add("in-session");
+    go("review");
+    showSessionStage();
+    nextItem();
+  }
+
+  /* Dọn khung phiên về trạng thái "đang học": ẩn hai màn tổng kết, bật đúng
+     cụm nút dưới thẻ, vẽ lại nút đổi chiều. */
+  function showSessionStage() {
+    $("#review-setup").hidden = true;
+    $("#review-session").hidden = false;
+    $("#stage-done").hidden = true;
+    $("#stage-pdone").hidden = true;
+    var practice = session.mode === "practice";
+    $("#stage-flash").classList.toggle("is-practice", practice);
+    $("#pc-controls").hidden = !practice;
+    if (practice) { $("#fc-reveal").hidden = true; $("#fc-grades").hidden = true; }
+    else $("#pc-round").hidden = true;
+    syncPrefs();
+  }
+
+  function smartOrder(pool, capNew) {
     /* THỨ TỰ ƯU TIÊN — trả nợ trước khi vay thêm
          1. Từ đến hạn (kể cả quá hạn và từ đã rút tới kỳ kiểm tra), "sắp
             quên" trước, "đã quên hẳn" sau — xem slipRatio trong srs.js.
@@ -54,7 +141,7 @@
 
     // Chỉ siết từ mới ở các nút bấm nhanh trên trang chủ. Nếu người học tự
     // dựng phiên và chọn hẳn "Never reviewed" thì đó là chủ ý, đừng cản.
-    if (opts.capNew) {
+    if (capNew) {
       if (dueRev.length >= NEW_HOLD_AT) {
         if (fresh.length) toast(dueRev.length + " reviews due — new words paused for now");
         fresh = [];
@@ -62,36 +149,14 @@
         fresh = fresh.slice(0, NEW_PER_SESSION);
       }
     }
-
-    var ordered = dueRev.concat(fresh, ahead).slice(0, limit);
-
-    session.active = true;
-    session.queue = ordered.map(function (w) { return w.id; });
-    session.pos = 0;
-    session.total = session.queue.length;
-    session.mode = mode;
-    session.dir = opts.dir || $("#dir-pick").value || "en-vi";
-    session.requeued = {};
-    session.learning = {};
-    session.settledIds = {};
-    session.settled = 0;
-    session.stats = { n: 0, ok: 0, up: 0, down: 0, first: 0 };
-    // Bước 2/3 của bộ đang học (dayFlow) — hết phiên thì đánh dấu bước đó xong
-    session.step = opts.step || null;
-    session.round = opts.round || 0;
-
-    document.body.classList.add("in-session");
-    go("review");
-    $("#review-setup").hidden = true;
-    $("#review-session").hidden = false;
-    $("#stage-done").hidden = true;
-    nextItem();
+    return dueRev.concat(fresh, ahead);
   }
 
   function endSession(silent) {
     pronDetach();
     clearSessionState();
     session.active = false;
+    session.item = null;
     document.body.classList.remove("in-session");
     $("#review-setup").hidden = false;
     $("#review-session").hidden = true;
@@ -104,6 +169,7 @@
   }
 
   function nextItem() {
+    if (session.mode === "practice") return pcShow(0);
     if (session.pos >= session.queue.length) return finishSession();
     var w = wordById(session.queue[session.pos]);
     if (!w) { session.pos++; return nextItem(); }
@@ -138,6 +204,7 @@
    * từ đang chờ học lại thì hiện riêng ra bên cạnh.
    */
   function updateProgress() {
+    if (session.mode === "practice") return pcProgress();
     var total = session.total || 1;
     var done = session.settled;
     var pending = 0;
@@ -255,7 +322,8 @@
         mode: session.mode, dir: session.dir, requeued: session.requeued,
         learning: session.learning,
         settledIds: session.settledIds, settled: session.settled, stats: session.stats,
-        step: session.step, round: session.round
+        step: session.step, round: session.round,
+        from: session.from, pc: session.pc
       }));
     } catch (e) { /* hết chỗ thì thôi, không đáng làm hỏng buổi học */ }
   }
@@ -271,6 +339,7 @@
       // Từ có thể đã bị xoá kể từ lúc đó
       s.queue = s.queue.filter(function (id) { return !!wordById(id); });
       if (s.pos >= s.queue.length) return null;
+      if (s.mode === "practice" && (!s.pc || typeof s.pc !== "object")) return null;
       return s;
     } catch (e) { return null; }
   }
@@ -287,43 +356,74 @@
     session.stats = s.stats || { n: 0, ok: 0, up: 0, down: 0 };
     session.step = s.step || null;
     session.round = s.round || 0;
+    session.from = s.from || "review";
+    session.pc = s.mode === "practice" ? pcRevive(s.pc, s.queue) : null;
+    // Practice: mẫu số là số thẻ của vòng (từ bị xoá thì bớt đi). Phiên chấm
+    // điểm giữ nguyên mẫu số cũ — hàng đợi của nó dài thêm khi học lại.
+    if (session.pc) session.total = session.queue.length;
     document.body.classList.add("in-session");
     go("review");
-    $("#review-setup").hidden = true;
-    $("#review-session").hidden = false;
-    $("#stage-done").hidden = true;
+    showSessionStage();
     nextItem();
   }
 
   /* ---------- flashcards ---------- */
-  function showFlash(w) {
-    session.flipped = false;
-    $("#flip").classList.remove("flipped");
-    $("#fc-reveal").hidden = false;
-    $("#fc-grades").hidden = true;
 
-    var askVi = session.dir === "vi-en" || (session.dir === "both" && Math.random() < 0.5);
-    session.askVi = askVi;
+  /* Mặt trước của thẻ này là tiếng Việt (phải tự bật ra từ tiếng Anh) không.
+     "both" bốc thăm từng thẻ. */
+  function pickAskVi(dir) { return dir === "vi-en" || (dir === "both" && Math.random() < 0.5); }
 
+  /* Thẻ mới luôn bắt đầu ở mặt trước, và KHÔNG được quay về bằng hiệu ứng:
+     quay 180° → 0° thì mặt sau — lúc này đã là đáp án của TỪ MỚI — lướt qua
+     trước mắt trong tích tắc. Tắt transition, gỡ lớp, ép trình duyệt vẽ, rồi
+     bật lại transition cho lần lật kế tiếp. */
+  function resetFlip() {
+    var f = $("#flip");
+    f.classList.add("instant");
+    f.classList.remove("flipped");
+    void f.offsetWidth;
+    f.classList.remove("instant");
+  }
+
+  /* Đọc to từ tiếng Anh lúc nó vừa hiện ra (tuỳ chọn "Read aloud"). Đợi thẻ
+     trượt vào xong mới đọc; sang thẻ khác rồi thì thôi. */
+  function autoSay(w, btn, delay) {
+    if (!pref("autoplay") || !speech.supported || !w) return;
+    var id = w.id;
+    setTimeout(function () {
+      if (!session.active || !session.item || session.item.word.id !== id) return;
+      speak(w.word, btn || null);
+    }, delay == null ? 300 : delay);
+  }
+
+  /* Đổ một từ lên hai mặt thẻ. askVi = mặt trước là nghĩa tiếng Việt.
+     Flashcards (chấm điểm) và Practice cards (lật tự do) dùng chung. */
+  function fillCard(w, askVi) {
+    resetFlip();
+    var front = askVi ? w.vi : w.word;
+    var big = $("#fc-word");
+    big.textContent = front;
+    // Nghĩa tiếng Việt thường là cả cụm — để nguyên cỡ 44px thì vỡ ra bốn dòng
+    big.className = "card-word" + (askVi ? " is-vi" : "") +
+      (front.length > 56 ? " is-xlong" : front.length > 24 ? " is-long" : "");
+    $("#fc-pos").textContent = w.pos;
+    $("#fc-ipa").innerHTML = askVi ? "" : ipaLink(w.ipa, w.word);
+    $("#fc-speak").hidden = askVi || !speech.supported;
+    $("#fc-mic").hidden = askVi;
+
+    // Mặt sau. Mặt trước là tiếng Việt thì mặt sau mở đầu bằng chính từ cần
+    // nhớ, nghĩa tiếng Việt lùi xuống một dòng nhỏ ngay dưới để vẫn thấy trọn cặp.
+    $("#fc-back-word").hidden = !askVi;
+    $("#fc-vi-block").hidden = askVi;
     if (askVi) {
-      $("#fc-pos").textContent = w.pos;
-      $("#fc-word").textContent = w.vi;
-      $("#fc-word").style.fontSize = "";
-      $("#fc-ipa").textContent = "";
-      $("#fc-speak").hidden = true;
-      $("#fc-vi").textContent = w.word + (w.ipa ? "  " + w.ipa : "");
-      $("#fc-vi").style.fontFamily = "var(--display)";
-      $(".face-back .def-k").textContent = "The word";
-      $("#fc-en").textContent = w.en || w.vi;
-    } else {
-      $("#fc-pos").textContent = w.pos;
-      $("#fc-word").textContent = w.word;
-      $("#fc-ipa").innerHTML = ipaLink(w.ipa, w.word);
-      $("#fc-speak").hidden = !speech.supported;
-      $("#fc-vi").textContent = w.vi;
-      $(".face-back .def-k").textContent = "Vietnamese";
-      $("#fc-en").textContent = w.en || "—";
+      $("#fc-bw").textContent = w.word;
+      $("#fc-bw-ipa").innerHTML = ipaLink(w.ipa, w.word);
+      $("#fc-bw-vi").textContent = w.vi;
+      $("#fc-speak-back").hidden = !speech.supported;
     }
+    $("#fc-vi").textContent = w.vi;
+    $("#fc-en").textContent = w.en || "—";
+    $("#fc-en-block").hidden = askVi && !w.en;
 
     if (w.ex) {
       $("#fc-ex-wrap").hidden = false;
@@ -348,6 +448,17 @@
     chips += '<button class="icon-btn' + (w.fav ? " is-on" : "") + '" data-act="fav-card" title="Favourite" style="margin-left:auto">' + ICON.star + "</button>";
     chips += '<button class="icon-btn is-flag' + (w.hard ? " is-on" : "") + '" data-act="hard-card" title="Mark as hard">' + ICON.flag + "</button>";
     $("#fc-tags").innerHTML = chips;
+  }
+
+  function showFlash(w) {
+    session.flipped = false;
+    $("#fc-reveal").hidden = false;
+    $("#fc-grades").hidden = true;
+    $("#pc-controls").hidden = true;
+
+    var askVi = pickAskVi(session.dir);
+    session.askVi = askVi;
+    fillCard(w, askVi);
 
     ["again", "hard", "good", "easy"].forEach(function (g) {
       $("#g-" + g + "-t").textContent = gradeHint(w, g);
@@ -355,9 +466,8 @@
 
     // Luyện nói: từ mới thì mở sẵn khung, từ đang ôn thì chờ bấm micro / phím R.
     // Mặt trước đang hiện tiếng Việt thì chưa được lộ từ — đợi lật thẻ.
-    $("#fc-mic").hidden = askVi;
     if (askVi) pronDetach();
-    else pronAttach($("#fc-pron"), w, { open: pronIsNew(w) });
+    else { pronAttach($("#fc-pron"), w, { open: pronIsNew(w) }); autoSay(w, $("#fc-speak")); }
   }
   function highlight(sentence, word) {
     try { return esc(sentence).replace(formsRegex(word, "ig"), "<em>$&</em>"); }
@@ -374,7 +484,10 @@
     $("#flip").classList.add("flipped");
     $("#fc-reveal").hidden = true;
     setTimeout(function () { $("#fc-grades").hidden = false; }, 220);
-    if (session.askVi) pronAttach($("#fc-pron"), session.item.word, { open: pronIsNew(session.item.word) });
+    if (session.askVi) {
+      pronAttach($("#fc-pron"), session.item.word, { open: pronIsNew(session.item.word) });
+      autoSay(session.item.word, $("#fc-speak-back"), 360);
+    }
   }
 
   function gradeCard(grade) {
@@ -676,6 +789,7 @@
         : "Nothing else is due today. Tomorrow: " + state.words.filter(function (w) { return w.due === dayOffsetKey(1); }).length + " words.";
     session.active = false;
     document.body.classList.remove("in-session");
+    syncPrefs();
     renderChrome();
   }
 

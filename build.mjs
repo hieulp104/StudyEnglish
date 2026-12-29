@@ -36,6 +36,7 @@ const CSS_PARTS = [
   "src/styles/motion.css",
   "src/styles/sounds.css",       // bảng phiên âm
   "src/styles/pronounce.css",    // khung nói theo + chấm phát âm
+  "src/styles/practice.css",     // Practice cards, tuỳ chọn thẻ, đổi chiều
   "src/styles/responsive.css",   // media query phải nằm cuối
 ];
 
@@ -74,6 +75,8 @@ const JS_PARTS = [
   "src/modules/pronounce/engine.js",      // tải mô hình, thu âm, chạy mô hình
   "src/modules/pronounce/coach.js",       // khung "nói theo" dưới thẻ từ
   "src/modules/review/session.js",        // flashcard, quiz, dictation
+  "src/modules/review/options.js",        // chiều thẻ, đọc to, phân loại — vẽ hàng tuỳ chọn
+  "src/modules/review/practice.js",       // Practice cards: lật tự do, Know / Still learning
   "src/modules/vocabulary/word-form.js",  // dialog thêm/sửa từ
   "src/shared/storage/backup.js",         // export/import JSON
   "src/events.js",                        // nối sự kiện

@@ -1,0 +1,208 @@
+/* ============================================================
+   PRACTICE CARDS + CARD OPTIONS
+   Trang Review (Words / Card options), nút đổi chiều trên thanh
+   phiên ôn, thẻ Việt → Anh, cụm nút Know / Still learning, vuốt
+   thẻ, màn tổng kết một vòng. Chỉ dùng token màu có sẵn.
+   ============================================================ */
+
+/* ---------- trang Review ---------- */
+.setup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.field-note{font-size:12.5px;color:var(--ink-3);margin-top:12px;line-height:1.5;min-height:1.5em}
+.begin-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#scope-note{font-size:13px;color:var(--ink-3)}
+
+/* Hàng tuỳ chọn — dùng chung cho khung trên trang Review và hộp thoại trong phiên */
+.pref-rows{display:flex;flex-direction:column}
+.pref-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0}
+.pref-row + .pref-row,.pref-rows + .pref-row{border-top:1px solid var(--line)}
+.pref-rows > .pref-row:first-child{padding-top:2px}
+label.pref-row{cursor:pointer}
+.pref-row.is-stack{flex-direction:column;align-items:stretch;gap:11px}
+.pref-k{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pref-k b{font-size:14.5px;font-weight:600;color:var(--ink)}
+.pref-k span{font-size:12.5px;color:var(--ink-3);line-height:1.5}
+.pref-row .btn{flex:none}
+
+/* nút phân đoạn: ba lựa chọn, một cái được nhấc lên */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;border-radius:var(--r-md);background:var(--surface-3)}
+.seg button{
+  border:0;background:transparent;border-radius:9px;padding:8px 10px;
+  font-size:13.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;
+  transition:background-color .2s ease,color .2s ease,box-shadow .2s ease;
+}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm)}
+
+/* công tắc bật/tắt — vẫn là checkbox thật, chỉ khoác áo khác */
+.switch{
+  -webkit-appearance:none;appearance:none;flex:none;margin:0;cursor:pointer;
+  position:relative;width:44px;height:26px;border-radius:99px;
+  background:var(--surface-3);border:1px solid var(--line-strong);
+  transition:background-color .2s ease,border-color .2s ease;
+}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+  background:var(--ink-3);transition:transform .26s var(--spring),background-color .2s ease;
+}
+.switch:checked{background:var(--accent);border-color:var(--accent)}
+.switch:checked::after{transform:translateX(18px);background:var(--on-accent)}
+.switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- thanh phiên ôn ---------- */
+.dir-chip{
+  display:inline-flex;align-items:center;gap:6px;flex:none;
+  padding:6px 11px;border-radius:99px;border:1px solid var(--accent-line);
+  background:var(--accent-soft);color:var(--accent);
+  font-family:var(--mono);font-size:12px;font-weight:500;white-space:nowrap;
+  transition:background-color .18s ease,transform .24s var(--spring);
+}
+.dir-chip:hover{background:var(--surface);transform:translateY(-1px)}
+.dir-chip:active{transform:scale(.96)}
+.dir-chip svg{flex:none}
+.dir-chip.is-turning svg{animation:dirTurn .45s var(--ease)}
+@keyframes dirTurn{from{transform:rotate(-180deg)}to{transform:none}}
+
+/* ---------- thẻ ---------- */
+/* Nghĩa tiếng Việt thường dài cả cụm: nhỏ dần theo độ dài thay vì vỡ ra bốn dòng */
+.card-word.is-long{font-size:34px;line-height:1.15}
+.card-word.is-xlong{font-size:26px;line-height:1.3;letter-spacing:-.02em}
+.card-word.is-vi{max-width:24ch;text-wrap:balance}
+.flip.instant{transition:none}
+
+/* Mặt sau của thẻ Việt → Anh: chính từ cần nhớ đứng đầu */
+.back-word{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:13px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.back-word-main{min-width:0}
+.back-word-w{font-family:var(--display);font-size:31px;font-weight:700;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
+.back-word .card-ipa{margin-top:4px;font-size:15px}
+.back-word-vi{margin-top:6px;font-size:14.5px;color:var(--ink-2);line-height:1.45}
+.back-word-acts{display:flex;gap:8px;flex:none}
+
+/* Practice: một xấp thẻ. Mép thẻ dưới ló ra sau lưng thẻ đang xem —
+   vẽ bằng bóng của .card-pile (đứng yên) nên thẻ bay đi thì xấp vẫn còn. */
+.card-pile{position:relative;margin-bottom:18px;border-radius:var(--r-xl)}
+.card-pile .card-stage{margin-bottom:0}
+#stage-flash.is-practice.has-more .card-pile{
+  box-shadow:0 9px 0 -5px var(--surface-2),0 9px 0 -4px var(--line),0 17px 0 -10px var(--surface-2),0 17px 0 -9px var(--line);
+}
+#stage-flash.is-practice .card-pile{margin-bottom:28px}
+#stage-flash.is-practice .card-stage{touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.card-stage{position:relative}
+.card-stage.is-dragging{transition:none;cursor:grabbing}
+.card-stage.is-dragging .face{transition:border-color .15s ease,box-shadow .15s ease}
+
+/* Đang kéo: viền thẻ báo trước sẽ xếp vào đống nào */
+.card-stage[data-lean="know"] .face{border-color:var(--good);box-shadow:var(--shadow-md),0 0 0 3px var(--good-soft)}
+.card-stage[data-lean="learning"] .face{border-color:var(--gold);box-shadow:var(--shadow-md),0 0 0 3px var(--gold-soft)}
+.card-stage[data-lean="know"]::after,.card-stage[data-lean="learning"]::after{
+  position:absolute;top:16px;z-index:3;pointer-events:none;
+  padding:4px 12px;border-radius:99px;font-size:12.5px;font-weight:600;
+  animation:fadeIn .15s ease;
+}
+/* Nhãn nằm ở mép ĐI SAU của thẻ (kéo sang phải → nhãn bên trái), để không
+   trượt ra ngoài màn hình cùng thẻ */
+.card-stage[data-lean="know"]::after{content:"Know";left:18px;background:var(--good-soft);color:var(--good)}
+.card-stage[data-lean="learning"]::after{content:"Still learning";right:18px;background:var(--gold-soft);color:var(--gold)}
+
+@keyframes pcIn{from{opacity:0;transform:translateY(12px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes pcInBack{from{opacity:0;transform:translateX(-40px) rotate(-3deg)}to{opacity:1;transform:none}}
+.card-stage.pc-in{animation:pcIn .34s var(--ease)}
+.card-stage.pc-in-back{animation:pcInBack .3s var(--ease)}
+
+.pc-round{text-align:center;font-size:12.5px;color:var(--ink-3);margin:-8px 0 14px}
+
+/* ---------- cụm nút Practice ---------- */
+.pc-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px}
+.pc-btn{
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;
+  padding:13px 16px;border-radius:var(--r-lg);border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);font-size:15px;font-weight:600;
+  transition:transform .24s var(--spring),background-color .18s ease,border-color .18s ease;
+}
+.pc-btn:hover:not(:disabled){transform:translateY(-2px);border-color:var(--line-strong)}
+.pc-btn:active:not(:disabled){transform:translateY(1px) scale(.985)}
+.pc-btn:disabled{opacity:.45;cursor:not-allowed}
+.pc-btn svg{flex:none}
+.pc-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-t-short{display:none}
+.pc-n{
+  font-family:var(--mono);font-size:12px;font-weight:500;min-width:26px;
+  padding:1px 7px;border-radius:99px;background:var(--surface-3);color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.pc-btn.is-learning{color:var(--gold)}
+.pc-btn.is-learning:hover:not(:disabled){background:var(--gold-soft);border-color:var(--gold)}
+.pc-btn.is-learning .pc-n{background:var(--gold-soft);color:var(--gold)}
+.pc-btn.is-know{color:var(--good)}
+.pc-btn.is-know:hover:not(:disabled){background:var(--good-soft);border-color:var(--good)}
+.pc-btn.is-know .pc-n{background:var(--good-soft);color:var(--good)}
+.pc-undo{
+  width:52px;display:grid;place-items:center;border-radius:var(--r-lg);
+  border:1px solid var(--line);background:var(--surface);color:var(--ink-3);
+  transition:transform .24s var(--spring),color .18s ease,background-color .18s ease;
+}
+.pc-undo:hover:not(:disabled){color:var(--ink);background:var(--surface-2);transform:translateY(-2px)}
+.pc-undo:disabled{opacity:.4;cursor:not-allowed}
+.pc-undo[hidden] + .pc-btn{grid-column:3}
+
+/* ---------- tổng kết một vòng ---------- */
+.pdone .big small{font-size:26px;font-weight:700;color:var(--ink-3);letter-spacing:-.02em}
+.pd-line{color:var(--ink-3);margin-top:8px}
+.pd-bar{display:flex;gap:2px;height:10px;max-width:420px;margin:26px auto 12px;border-radius:99px;overflow:hidden;background:var(--surface-3)}
+.pd-bar i{display:block;height:100%;width:0;transition:width .8s var(--ease)}
+.pd-bar .is-know{background:var(--good)}
+.pd-bar .is-learning{background:var(--gold)}
+.pd-legend{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--ink-2)}
+.pd-legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.pd-legend .is-know::before{background:var(--good)}
+.pd-legend .is-learning::before{background:var(--gold)}
+.pd-legend b{font-family:var(--mono);font-weight:500;margin-left:3px}
+.pd-words{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;max-width:540px;margin:22px auto 0}
+.pd-chip{
+  display:inline-flex;align-items:baseline;gap:7px;max-width:100%;
+  padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);
+  font-size:13px;color:var(--ink-3);
+  animation:riseInSm .4s var(--ease) backwards;animation-delay:calc(var(--i,0) * 28ms);
+  transition:border-color .18s ease,background-color .18s ease;
+}
+.pd-chip:hover{border-color:var(--gold);background:var(--gold-soft)}
+.pd-chip b{font-family:var(--display);font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+.pd-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22ch}
+.pd-chip.is-speaking{border-color:var(--accent);background:var(--accent-soft)}
+.pd-more{align-self:center;font-size:12.5px;color:var(--ink-3);padding:0 4px}
+.pd-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+.pd-minor{display:flex;gap:6px 22px;justify-content:center;flex-wrap:wrap;margin-top:16px;font-size:13.5px}
+.pd-minor .linkish:disabled{color:var(--good);text-decoration:none;cursor:default}
+.pd-note{font-size:12.5px;color:var(--ink-3);margin-top:18px}
+
+/* ---------- trang Vocabulary: nút Practise ---------- */
+.btn-n{
+  font-family:var(--mono);font-size:11.5px;font-weight:500;line-height:1.5;
+  padding:0 7px;border-radius:99px;background:var(--surface-3);color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------- điện thoại ---------- */
+@media (max-width:900px){
+  .card-word.is-long{font-size:28px}
+  .card-word.is-xlong{font-size:22px}
+  .back-word-w{font-size:28px}
+  .session-top{gap:10px}
+  .pc-btn{padding:13px 12px;gap:8px;font-size:14.5px}
+  .pc-undo{width:46px}
+  .pd-actions .btn{flex:1 1 auto}
+}
+@media (max-width:480px){
+  /* Ba nút đầu trang Vocabulary phải vừa một hàng */
+  #vault-practice svg{display:none}
+  #view-vault .head-actions{gap:7px}
+}
+@media (max-width:420px){
+  .dir-chip{padding:6px 9px}
+  .dir-chip svg{display:none}
+  /* Nút hẹp: "Still learning" rút thành "Learning", vẫn giữ biểu tượng và con số */
+  .pc-btn{gap:7px;padding:13px 10px}
+  .pc-t-short{display:inline}
+  .pc-t-long{display:none}
+  .pd-chip span{max-width:14ch}
+}

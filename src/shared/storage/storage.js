@@ -77,6 +77,29 @@
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) { /* bỏ qua */ }
   }
 
+  /* TUỲ CHỌN HỌC — chiều thẻ, thứ tự từ, đọc to, phân loại Know/Still learning,
+     kiểu ôn chọn lần trước. Cũng là sở thích của máy này như sáng/tối, nên đi
+     cùng state.settings. Giá trị lạ (bản cũ, sửa tay) thì coi như mặc định. */
+  var PREF_DEFAULTS = { dir: "en-vi", order: "smart", autoplay: false, track: true, mode: "flash" };
+  var PREF_OK = {
+    dir: ["en-vi", "vi-en", "both"],
+    order: ["smart", "shuffle", "newest", "oldest", "az", "hardest"],
+    mode: ["flash", "practice", "quiz", "listen", "mixed"]
+  };
+  function pref(k) {
+    var v = state.settings[k];
+    if (v === undefined || v === null) return PREF_DEFAULTS[k];
+    if (PREF_OK[k] && PREF_OK[k].indexOf(v) < 0) return PREF_DEFAULTS[k];
+    return v;
+  }
+  function setPref(k, v) {
+    state.settings[k] = v;
+    // Chế độ server: tuỳ chọn không lên Postgres, khỏi gọi save() kẻo đánh
+    // thức cả vòng đồng bộ chỉ để thấy không có gì để gửi.
+    if (backend === "server") saveSettingsLocally();
+    else save();
+  }
+
   function save() {
     if (backend === "server") {
       saveSettingsLocally();

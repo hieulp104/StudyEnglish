@@ -163,7 +163,10 @@ button.stat:hover .go-hint{opacity:1;transform:none}
 .session-count{font-family:var(--mono);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 
 .card-stage{perspective:1600px;margin-bottom:18px}
-.flip{position:relative;transform-style:preserve-3d;transition:transform .62s cubic-bezier(.3,.9,.25,1);min-height:310px}
+/* Thẻ cao theo màn hình (310–450px), CỐ ĐỊNH cho mọi thẻ: nút bên dưới đứng
+   yên một chỗ, bấm liền tay không trượt. Trước đây 310px cứng — đo cả bộ First
+   Job thì mặt sau thẻ nào cũng dài hơn thế (323–455px) và phải cuộn trong thẻ. */
+.flip{position:relative;transform-style:preserve-3d;transition:transform .62s cubic-bezier(.3,.9,.25,1);min-height:310px;min-height:clamp(310px,calc(100dvh - 380px),450px)}
 .flip.flipped{transform:rotateY(180deg)}
 .face{
   position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;

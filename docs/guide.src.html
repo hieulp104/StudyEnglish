@@ -297,25 +297,39 @@ docker compose up -d</code></pre>
       <table class="tbl">
         <tbody>
           <tr><td><strong>Flashcards</strong></td><td>Thẻ lật hai mặt, bạn tự chấm bằng bốn nút. Kiểm soát tốt nhất.</td></tr>
+          <tr><td><strong>Practice cards</strong></td><td>Lật thẻ qua lại thoải mái, xếp từng thẻ vào <em>Know</em> hoặc <em>Still learning</em>, rồi học lại những thẻ chưa thuộc. Không chấm điểm, <strong>không đụng tới lịch ôn</strong>. Xem mục riêng bên dưới.</td></tr>
           <tr><td><strong>Quiz</strong></td><td>Trắc nghiệm bốn đáp án và điền từ vào chỗ trống, sinh từ chính kho của bạn.</td></tr>
           <tr><td><strong>Listening</strong></td><td>Chỉ phát âm thanh, không chữ nào lộ từ. Bạn gõ lại chính tả.</td></tr>
           <tr><td><strong>Mixed</strong></td><td>Xoay vòng thẻ → trắc nghiệm → thẻ → nghe viết.</td></tr>
         </tbody>
       </table>
 
-      <h3>Scope — lấy từ đâu ra</h3>
+      <h3>Words — lấy từ nào, theo thứ tự nào</h3>
       <ul>
         <li><strong>Which words</strong> — <em>Due today</em> (dùng hằng ngày) · <em>All words</em> (ôn gấp trước thi) · <em>Never reviewed</em> · <em>Marked hard</em> · <em>Favourites</em></li>
         <li><strong>Topic</strong> — giới hạn trong một chủ đề</li>
         <li><strong>Session length</strong> — 10, 20, 40 từ hoặc tất cả</li>
-        <li><strong>Direction</strong> — Anh → Việt, Việt → Anh, hoặc cả hai chiều. Chiều Việt → Anh khó hơn nhiều và đúng là chiều bạn cần khi nói.</li>
+        <li><strong>Order</strong> — <em>Most urgent first</em> (mặc định: từ sắp quên lên trước, rồi tới từ mới) · <em>Shuffled</em> (mỗi lần một thứ tự mới) · <em>Newest added first</em> · <em>Oldest added first</em> · <em>A → Z</em> · <em>Hardest first</em> (từ cắm cờ khó và từ hay quên nhất lên trước). Dòng chữ nhỏ dưới ô nói thứ tự đang chọn sẽ xếp thế nào.</li>
       </ul>
-      <p class="sub">Dòng chữ cạnh nút <strong>Begin session</strong> cho biết có bao nhiêu từ khớp với lựa chọn hiện tại.</p>
+      <p class="sub">Dòng chữ cạnh nút <strong>Begin session</strong> (với Practice cards là <strong>Start practising</strong>) cho biết có bao nhiêu từ khớp với lựa chọn hiện tại. Thứ tự đã chọn được nhớ cho lần sau.</p>
+
+      <h3>Card options — chiều thẻ, đọc to, phân loại</h3>
+      <p>Khung bên cạnh khung Words. Chỉ hiện những dòng dùng được với kiểu đang chọn (Listening chỉ có tiếng nên không có dòng nào).</p>
+      <ul>
+        <li><strong>Direction</strong> — <em>EN → VI</em>: thấy từ tiếng Anh, nhớ ra nghĩa. <em>VI → EN</em>: thấy nghĩa, nhớ ra từ tiếng Anh. Chiều này khó hơn nhiều và đúng là chiều bạn cần khi nói. <em>Both</em>: mỗi thẻ tự bốc một mặt. Dùng cho Flashcards, Practice cards, Quiz và Mixed.</li>
+        <li><strong>Read aloud</strong> — thẻ vừa hiện là đọc luôn từ tiếng Anh, khỏi bấm loa. Ở chiều VI → EN, app đợi bạn lật sang mặt sau mới đọc, để không lộ đáp án.</li>
+        <li><strong>Sort as you go</strong> (chỉ Practice cards) — bật: xếp từng thẻ vào Know / Still learning. Tắt: chỉ lật xem, hai nút dưới thẻ thành <em>Previous</em> / <em>Next</em>.</li>
+      </ul>
+      <p class="sub">Các tuỳ chọn này <strong>mỗi máy nhớ riêng</strong>: điện thoại để VI → EN, máy tính để EN → VI cũng được. Ba bước ở Today và các chip chủ đề vẫn xếp từ theo thứ tự ưu tiên của app (từ sắp quên lên trước), nhưng dùng chiều thẻ bạn chọn ở đây.</p>
 
       <h3>Trong lúc ôn</h3>
-      <p>Thanh bên trái <strong>biến mất hoàn toàn</strong>. Chỉ còn một thẻ, một thanh tiến độ và một dấu <kbd>×</kbd> để thoát. Mỗi lúc một việc, không có gì để phân tâm.</p>
-      <p><strong>Mặt trước thẻ</strong> chỉ có loại từ, từ, phiên âm và nút loa — không có đường nào để nhìn trộm nghĩa. Đó là cố ý: việc bạn phải tự moi nghĩa ra khỏi trí nhớ chính là thứ tạo nên trí nhớ.</p>
-      <p><strong>Mặt sau</strong> có nghĩa tiếng Việt, nghĩa tiếng Anh, câu ví dụ kèm nút loa riêng, các thẻ chủ đề, hộp hiện tại, và hai nút đánh dấu yêu thích / khó ngay tại chỗ.</p>
+      <p>Thanh bên trái <strong>biến mất hoàn toàn</strong>. Chỉ còn một thẻ, một thanh tiến độ, một dấu <kbd>×</kbd> để thoát, và hai nút nhỏ trên cùng:</p>
+      <ul>
+        <li><strong>Nút chiều thẻ</strong> (ghi <code>EN → VI</code>, <code>VI → EN</code> hoặc <code>Both ways</code>) — bấm hoặc phím <kbd>D</kbd> để đổi sang chiều kế tiếp. Thẻ đang hiện đổi ngay; riêng thẻ Flashcards đã lật hoặc câu đã trả lời thì đổi từ thẻ sau.</li>
+        <li><strong>Nút thanh trượt</strong> — mở hộp <em>Card options</em> ở trên để đổi giữa chừng. Trong Practice cards hộp này có thêm <strong>Shuffle</strong>: trộn các thẻ chưa xem của vòng hiện tại.</li>
+      </ul>
+      <p><strong>Mặt trước thẻ</strong> chỉ có loại từ, từ, phiên âm và nút loa — không có đường nào để nhìn trộm nghĩa. Đó là cố ý: việc bạn phải tự moi nghĩa ra khỏi trí nhớ chính là thứ tạo nên trí nhớ. Ở chiều VI → EN thì ngược lại: mặt trước là nghĩa tiếng Việt, không phiên âm, không loa (nghe là lộ đáp án).</p>
+      <p><strong>Mặt sau</strong> có nghĩa tiếng Việt, nghĩa tiếng Anh, câu ví dụ kèm nút loa riêng, các thẻ chủ đề, hộp hiện tại, và hai nút đánh dấu yêu thích / khó ngay tại chỗ. Ở chiều VI → EN, mặt sau mở đầu bằng chính từ tiếng Anh kèm phiên âm, nút loa và micro.</p>
 
       <h3>Bốn nút chấm điểm — chỗ quan trọng nhất</h3>
       <p>Dưới mỗi nút ghi sẵn <strong>lần sau gặp lại khi nào</strong>. Chấm càng thật thì lịch ôn càng đúng.</p>
@@ -346,6 +360,25 @@ docker compose up -d</code></pre>
 
       <h3>Màn hình tổng kết</h3>
       <p>Hết phiên, app hiện phần trăm nhớ đúng (không tính lần đầu gặp từ mới — chưa thấy bao giờ thì chưa có gì để nhớ), số từ đã ôn, số từ lên hộp, số từ rơi về hộp 1, và kế hoạch hôm nay còn bao nhiêu.</p>
+
+      <h3>Practice cards — lật tự do, không chấm điểm</h3>
+      <p>Bộ thẻ để làm quen với từ mới, lướt lại cả một chủ đề, hay ôn gấp trước khi thi. Không có bốn nút chấm điểm. Bạn chỉ trả lời một câu: <em>thuộc chưa?</em></p>
+      <ul>
+        <li><strong>Lật</strong> — chạm hoặc bấm vào thẻ (hay phím <kbd>Space</kbd>). Lật qua lật lại bao nhiêu lần cũng được.</li>
+        <li><strong>Know</strong> (phím <kbd>→</kbd>) và <strong>Still learning</strong> (phím <kbd>←</kbd>) — hai nút dưới thẻ, con số trên nút là số thẻ đã xếp vào đống đó. Trên điện thoại cứ <strong>vuốt thẻ</strong>: sang phải là Know, sang trái là Still learning. Lúc kéo, viền thẻ đổi màu để biết thả tay ra thẻ sẽ vào đống nào; kéo chưa đủ xa thì thẻ bật về chỗ cũ.</li>
+        <li><strong>Nút quay lại</strong> ở giữa (phím <kbd>Backspace</kbd> hoặc <kbd>Z</kbd>) — đưa thẻ vừa xếp trở lại để xếp lại.</li>
+      </ul>
+      <p>Hết vòng, màn tổng kết cho biết bạn thuộc bao nhiêu trên tổng số và liệt kê những từ còn đang học (bấm vào từ để nghe). Từ đó:</p>
+      <ul>
+        <li><strong>Keep practising N cards</strong> — vòng 2, 3… chỉ còn những thẻ chưa thuộc. Học cho tới khi không còn thẻ nào.</li>
+        <li><strong>Go again</strong> (từ vòng 2 là <strong>Restart all N</strong>) — học lại cả bộ từ đầu.</li>
+        <li><strong>Try it VI → EN</strong> (hoặc EN → VI) — học lại cả bộ theo chiều ngược lại. Thuộc chiều này chưa chắc đã thuộc chiều kia.</li>
+        <li><strong>Mark these N as hard</strong> — cắm cờ khó cho những từ còn đang học, để kéo chúng vào phiên ôn thật bằng <em>Which words → Marked hard</em>.</li>
+      </ul>
+      <div class="note">
+        <p><strong>Practice cards không bao giờ đổi lịch ôn hay số liệu.</strong> Xếp thẻ ở đây không đẩy từ lên hộp, không ghi vào lịch sử, không tính vào chuỗi ngày hay độ chính xác. Đây là chỗ tập dượt; còn nhớ lâu thì vẫn nhờ Flashcards và kế hoạch hôm nay.</p>
+      </div>
+      <p class="sub">Lỡ đóng tab hay bấm F5 giữa chừng: Today hiện nút <strong>Continue practice cards — N left</strong> để học tiếp đúng chỗ, đúng vòng.</p>
     </div>
   </div>
 
@@ -363,6 +396,7 @@ docker compose up -d</code></pre>
         <li><strong>Newest first</strong> — sắp xếp: mới nhất, A→Z, Z→A, ít thuộc nhất, sắp đến hạn nhất</li>
       </ul>
       <p class="sub">Tiêu đề cột <strong>Word</strong>, <strong>Box</strong>, <strong>Next review</strong> bấm được để sắp xếp nhanh.</p>
+      <p>Nút <strong>Practise</strong> trên cùng (con số bên cạnh là số từ khớp bộ lọc) mở ngay <strong>Practice cards</strong> với <strong>đúng danh sách đang lọc, đúng thứ tự đang sắp</strong>. Ví dụ: lọc một chủ đề, sắp A→Z, bấm Practise. Thoát ra là về lại trang Vocabulary.</p>
 
       <h3>Đọc một dòng</h3>
       <table class="tbl">
@@ -469,12 +503,15 @@ docker compose up -d</code></pre>
   <table class="tbl">
     <tbody>
       <tr><td><kbd>A</kbd></td><td>Mở form thêm từ (khi không ở trong phiên ôn)</td></tr>
-      <tr><td><kbd>Space</kbd></td><td>Lật thẻ</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>Lật thẻ. Trong Practice cards thì lật qua lật lại (<kbd>↑</kbd> <kbd>↓</kbd> cũng được)</td></tr>
       <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Chấm điểm, hoặc chọn đáp án trắc nghiệm</td></tr>
+      <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Practice cards: Know / Still learning. Tắt <em>Sort as you go</em> thì là thẻ sau / thẻ trước</td></tr>
+      <tr><td><kbd>Backspace</kbd> <kbd>Z</kbd></td><td>Practice cards: quay lại thẻ vừa xếp</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Đổi chiều thẻ: EN → VI, VI → EN, Both</td></tr>
       <tr><td><kbd>S</kbd></td><td>Phát âm từ đang hiện</td></tr>
       <tr><td><kbd>R</kbd></td><td>Nói thử và chấm phát âm / dừng ghi âm</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Sang câu tiếp theo</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Thoát phiên ôn</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Thoát phiên ôn (Practice cards quay về trang bạn mở nó: Review hoặc Vocabulary)</td></tr>
     </tbody>
   </table>
   </div>

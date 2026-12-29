@@ -30,6 +30,9 @@
     syncFilters();
     $("#vault-list").classList.toggle("animate-rows", !!animate);
     var rows = filteredWords();
+    // Nút Practise học đúng danh sách này — số trên nút đi theo bộ lọc
+    $("#vault-practice-n").textContent = rows.length;
+    $("#vault-practice").disabled = !rows.length;
     $("#vault-title").textContent = state.words.length ? "Your words" : "Nothing here yet";
     $("#vault-sub").textContent = rows.length === state.words.length
       ? activeWords().length + " words · " + allTags().length + " topics" + (retiredWords().length ? "  ·  " + retiredWords().length + " retired" : "")
